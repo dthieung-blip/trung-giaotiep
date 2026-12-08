@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BookOpen, Compass, Film, Layers, MessageCircle, Waves } from 'lucide-react';
 import type { AppSection, NavigationPayload } from './types/learning';
+import { useAuth } from './hooks/useAuth';
 import { useProgress } from './hooks/useProgress';
 import { stopMandarinSpeech } from './utils/audioEngine';
 import { BASIC_PHRASES } from './data/phrases';
@@ -9,6 +10,7 @@ import { CINEMA_MEDIA_ITEMS } from './data/cinemaMedia';
 import { DIALOGUE_SCENES } from './data/dialogues';
 import { PHONEME_LIST } from './data/phonetics';
 import { SYNTAX_EXERCISES, VOCAB_CARDS } from './data/vocabulary';
+import { AuthModal } from './components/AuthModal';
 import { Navbar } from './components/Navbar';
 import { CinematicHero } from './components/CinematicHero';
 import { AcademicFrameworkView } from './components/AcademicFrameworkView';
@@ -29,7 +31,8 @@ function getInitialSectionFromHash(): AppSection {
 }
 
 export function App() {
-  const progressApi = useProgress();
+  const authApi = useAuth();
+  const progressApi = useProgress(authApi.session?.userId ?? null);
   const [activeSection, setActiveSection] = useState<AppSection>(getInitialSectionFromHash);
 
   // Deep-linking states passed to feature modules
@@ -104,6 +107,7 @@ export function App() {
       <Navbar
         activeSection={activeSection}
         onNavigate={handleNavigate}
+        authApi={authApi}
         progressApi={progressApi}
         dueCardCount={dueCardCount}
         totalPhrases={BASIC_PHRASES.length}
@@ -111,6 +115,16 @@ export function App() {
         totalScenes={DIALOGUE_SCENES.length}
         totalPhonemes={PHONEME_LIST.length}
         totalSyntax={SYNTAX_EXERCISES.length}
+      />
+
+      <AuthModal
+        isOpen={authApi.isAuthModalOpen}
+        initialMode={authApi.authModalMode}
+        savedAccounts={authApi.savedAccounts}
+        guestXp={authApi.session ? authApi.guestXp : Math.max(authApi.guestXp, progressApi.progress.xp)}
+        onClose={authApi.closeAuthModal}
+        onLogin={authApi.login}
+        onRegister={authApi.register}
       />
 
       <main className="flex-1">

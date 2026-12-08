@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LearnerProgress, SrsCardState, SrsRating } from '../types/learning';
+import { getProgressStorageKey, GUEST_PROGRESS_STORAGE_KEY } from '../utils/authStorage';
 
-export const PROGRESS_STORAGE_KEY = 'yuying_academy_progress_v1';
+export const PROGRESS_STORAGE_KEY = GUEST_PROGRESS_STORAGE_KEY;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -103,20 +104,61 @@ export function createDemoProgress(): LearnerProgress {
   };
 }
 
-function loadStoredProgress(): LearnerProgress {
-  if (typeof window === 'undefined') return createInitialProgress();
-  try {
-    const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
-    if (!raw) return createInitialProgress();
-    const parsed = JSON.parse(raw) as Partial<LearnerProgress>;
-    const base = createInitialProgress();
+function sanitizeStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return Array.from(new Set(value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)));
+}
 
-    // Update streak if returning on a new day
-    const today = getTodayIsoDate();
-    let streakDays = typeof parsed.streakDays === 'number' ? Math.max(1, parsed.streakDays) : 1;
-    if (parsed.lastActiveDate && parsed.lastActiveDate !== today) {
-      const prevTime = new Date(parsed.lastActiveDate).getTime();
-      const todayTime = new Date(today).getTime();
+function sanitizeNumberMap(value: unknown): Record<string, number> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof v === 'number' && Number.isFinite(v)) {
+      out[k] = Math.max(0, Math.min(100, Math.round(v)));
+    }
+  }
+  return out;
+}
+
+function sanitizeSrsCards(value: unknown): Record<string, SrsCardState> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const out: Record<string, SrsCardState> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (!v || typeof v !== 'object') continue;
+    const c = v as Partial<SrsCardState>;
+    if (typeof c.ease === 'number' && typeof c.interval === 'number' && typeof c.nextReview === 'number') {
+      out[k] = {
+        cardId: typeof c.cardId === 'string' ? c.cardId : k,
+        ease: Math.max(1.3, Math.min(3.5, c.ease)),
+        interval: Math.max(0, Math.round(c.interval)),
+        repetitions: typeof c.repetitions === 'number' ? Math.max(0, Math.round(c.repetitions)) : 0,
+        nextReview: c.nextReview,
+        lastRating: c.lastRating === 'again' || c.lastRating === 'good' || c.lastRating === 'easy' ? c.lastRating : undefined,
+      };
+    }
+  }
+  return out;
+}
+
+/**
+ * Strictly validates and migrates any stored or imported LearnerProgress payload.
+ */
+export function sanitizeProgress(raw: unknown): LearnerProgress {
+  const base = createInitialProgress();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return base;
+  }
+  const parsed = raw as Partial<LearnerProgress>;
+  const today = getTodayIsoDate();
+
+  let streakDays = typeof parsed.streakDays === 'number' && Number.isFinite(parsed.streakDays)
+    ? Math.max(1, Math.round(parsed.streakDays))
+    : 1;
+
+  if (typeof parsed.lastActiveDate === 'string' && parsed.lastActiveDate && parsed.lastActiveDate !== today) {
+    const prevTime = new Date(parsed.lastActiveDate).getTime();
+    const todayTime = new Date(today).getTime();
+    if (Number.isFinite(prevTime) && Number.isFinite(todayTime)) {
       const diffDays = Math.round((todayTime - prevTime) / DAY_MS);
       if (diffDays === 1) {
         streakDays += 1;
@@ -124,28 +166,35 @@ function loadStoredProgress(): LearnerProgress {
         streakDays = 1;
       }
     }
+  }
 
-    return {
-      completedScenes: Array.isArray(parsed.completedScenes) ? parsed.completedScenes : base.completedScenes,
-      masteredPhonemes: Array.isArray(parsed.masteredPhonemes) ? parsed.masteredPhonemes : base.masteredPhonemes,
-      masteredPhrases: Array.isArray(parsed.masteredPhrases) ? parsed.masteredPhrases : base.masteredPhrases,
-      completedMediaIds: Array.isArray(parsed.completedMediaIds)
-        ? parsed.completedMediaIds
-        : base.completedMediaIds,
-      pronunciationScores:
-        parsed.pronunciationScores && typeof parsed.pronunciationScores === 'object'
-          ? parsed.pronunciationScores
-          : base.pronunciationScores,
-      srsCards: parsed.srsCards && typeof parsed.srsCards === 'object' ? parsed.srsCards : base.srsCards,
-      completedSyntaxIds: Array.isArray(parsed.completedSyntaxIds)
-        ? parsed.completedSyntaxIds
-        : base.completedSyntaxIds,
-      toneQuizBestScore:
-        typeof parsed.toneQuizBestScore === 'number' ? parsed.toneQuizBestScore : base.toneQuizBestScore,
-      xp: typeof parsed.xp === 'number' ? parsed.xp : base.xp,
-      streakDays,
-      lastActiveDate: today,
-    };
+  return {
+    completedScenes: sanitizeStringArray(parsed.completedScenes),
+    masteredPhonemes: sanitizeStringArray(parsed.masteredPhonemes),
+    masteredPhrases: sanitizeStringArray(parsed.masteredPhrases),
+    completedMediaIds: sanitizeStringArray(parsed.completedMediaIds),
+    pronunciationScores: sanitizeNumberMap(parsed.pronunciationScores),
+    srsCards: sanitizeSrsCards(parsed.srsCards),
+    completedSyntaxIds: sanitizeStringArray(parsed.completedSyntaxIds),
+    toneQuizBestScore:
+      typeof parsed.toneQuizBestScore === 'number' && Number.isFinite(parsed.toneQuizBestScore)
+        ? Math.max(0, Math.min(100, Math.round(parsed.toneQuizBestScore)))
+        : 0,
+    xp:
+      typeof parsed.xp === 'number' && Number.isFinite(parsed.xp)
+        ? Math.max(0, Math.round(parsed.xp))
+        : 0,
+    streakDays,
+    lastActiveDate: today,
+  };
+}
+
+function loadStoredProgress(storageKey: string): LearnerProgress {
+  if (typeof window === 'undefined') return createInitialProgress();
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return createInitialProgress();
+    return sanitizeProgress(JSON.parse(raw));
   } catch {
     return createInitialProgress();
   }
@@ -170,7 +219,7 @@ export function computeNextSrsState(
       ease: Math.max(1.3, Number((ease - 0.2).toFixed(2))),
       interval: 0,
       repetitions: 0,
-      nextReview: nowMs + 10 * 60 * 1000, // Re-queue in 10 minutes
+      nextReview: nowMs + 10 * 60 * 1000,
       lastRating: 'again',
     };
   }
@@ -225,6 +274,7 @@ export interface UseProgressReturn {
   awardXp: (amount: number) => void;
   isCardDue: (cardId: string) => boolean;
   getDueCardCount: (allCardIds: string[]) => number;
+  importProgress: (next: LearnerProgress) => void;
   loadDemoProgress: () => void;
   resetProgress: () => void;
 }
@@ -237,70 +287,123 @@ const RANK_LADDER = [
   { minXp: 1000, level: 5, titleVi: 'Hán Ngữ Điện Ảnh Gia', titleZh: '语影通达' },
 ];
 
-export function useProgress(): UseProgressReturn {
-  const [progress, setProgress] = useState<LearnerProgress>(() => loadStoredProgress());
+interface ScopedProgressState {
+  key: string;
+  data: LearnerProgress;
+}
+
+export function useProgress(userId?: string | null): UseProgressReturn {
+  const storageKey = getProgressStorageKey(userId);
+  const storageKeyRef = useRef<string>(storageKey);
+  storageKeyRef.current = storageKey;
+
+  const [scoped, setScoped] = useState<ScopedProgressState>(() => ({
+    key: storageKey,
+    data: loadStoredProgress(storageKey),
+  }));
+
+  // On user switch, immediately show the target user's stored progress (zero stale flash, zero cross-user write)
+  const progress = scoped.key === storageKey ? scoped.data : loadStoredProgress(storageKey);
+
   const progressRef = useRef<LearnerProgress>(progress);
   progressRef.current = progress;
 
+  // Sync React state whenever active storageKey changes (login / logout / switch user)
   useEffect(() => {
+    setScoped((prev) => {
+      if (prev.key === storageKey) return prev;
+      const loaded = loadStoredProgress(storageKey);
+      progressRef.current = loaded;
+      return { key: storageKey, data: loaded };
+    });
+  }, [storageKey]);
+
+  // Persist strictly to scoped.key ONLY when scoped.key matches active storageKey
+  useEffect(() => {
+    if (scoped.key !== storageKey) return;
     try {
-      window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(progress));
+      window.localStorage.setItem(scoped.key, JSON.stringify(scoped.data));
     } catch {
       // Ignore storage quota issues in restricted browsers
     }
-  }, [progress]);
+  }, [scoped, storageKey]);
 
-  const markSceneComplete = useCallback((sceneId: string) => {
-    setProgress((prev) => {
-      if (prev.completedScenes.includes(sceneId)) return prev;
-      return {
-        ...prev,
-        completedScenes: [...prev.completedScenes, sceneId],
-        xp: prev.xp + 90,
-        lastActiveDate: getTodayIsoDate(),
-      };
-    });
-  }, []);
+  const updateCurrentProgress = useCallback(
+    (updater: (prev: LearnerProgress) => LearnerProgress) => {
+      const activeKey = storageKeyRef.current;
+      setScoped((prev) => {
+        const baseData = prev.key === activeKey ? prev.data : loadStoredProgress(activeKey);
+        const nextData = updater(baseData);
+        progressRef.current = nextData;
+        return { key: activeKey, data: nextData };
+      });
+    },
+    [],
+  );
 
-  const toggleMasteredPhoneme = useCallback((phonemeId: string) => {
-    setProgress((prev) => {
-      const exists = prev.masteredPhonemes.includes(phonemeId);
-      return {
-        ...prev,
-        masteredPhonemes: exists
-          ? prev.masteredPhonemes.filter((id) => id !== phonemeId)
-          : [...prev.masteredPhonemes, phonemeId],
-        xp: exists ? Math.max(0, prev.xp - 15) : prev.xp + 20,
-        lastActiveDate: getTodayIsoDate(),
-      };
-    });
-  }, []);
+  const markSceneComplete = useCallback(
+    (sceneId: string) => {
+      updateCurrentProgress((prev) => {
+        if (prev.completedScenes.includes(sceneId)) return prev;
+        return {
+          ...prev,
+          completedScenes: [...prev.completedScenes, sceneId],
+          xp: prev.xp + 90,
+          lastActiveDate: getTodayIsoDate(),
+        };
+      });
+    },
+    [updateCurrentProgress],
+  );
 
-  const toggleMasteredPhrase = useCallback((phraseId: string) => {
-    setProgress((prev) => {
-      const exists = prev.masteredPhrases.includes(phraseId);
-      return {
-        ...prev,
-        masteredPhrases: exists
-          ? prev.masteredPhrases.filter((id) => id !== phraseId)
-          : [...prev.masteredPhrases, phraseId],
-        xp: exists ? Math.max(0, prev.xp - 10) : prev.xp + 15,
-        lastActiveDate: getTodayIsoDate(),
-      };
-    });
-  }, []);
+  const toggleMasteredPhoneme = useCallback(
+    (phonemeId: string) => {
+      updateCurrentProgress((prev) => {
+        const exists = prev.masteredPhonemes.includes(phonemeId);
+        return {
+          ...prev,
+          masteredPhonemes: exists
+            ? prev.masteredPhonemes.filter((id) => id !== phonemeId)
+            : [...prev.masteredPhonemes, phonemeId],
+          xp: exists ? Math.max(0, prev.xp - 15) : prev.xp + 20,
+          lastActiveDate: getTodayIsoDate(),
+        };
+      });
+    },
+    [updateCurrentProgress],
+  );
 
-  const markMediaComplete = useCallback((mediaId: string) => {
-    setProgress((prev) => {
-      if (prev.completedMediaIds.includes(mediaId)) return prev;
-      return {
-        ...prev,
-        completedMediaIds: [...prev.completedMediaIds, mediaId],
-        xp: prev.xp + 75,
-        lastActiveDate: getTodayIsoDate(),
-      };
-    });
-  }, []);
+  const toggleMasteredPhrase = useCallback(
+    (phraseId: string) => {
+      updateCurrentProgress((prev) => {
+        const exists = prev.masteredPhrases.includes(phraseId);
+        return {
+          ...prev,
+          masteredPhrases: exists
+            ? prev.masteredPhrases.filter((id) => id !== phraseId)
+            : [...prev.masteredPhrases, phraseId],
+          xp: exists ? Math.max(0, prev.xp - 10) : prev.xp + 15,
+          lastActiveDate: getTodayIsoDate(),
+        };
+      });
+    },
+    [updateCurrentProgress],
+  );
+
+  const markMediaComplete = useCallback(
+    (mediaId: string) => {
+      updateCurrentProgress((prev) => {
+        if (prev.completedMediaIds.includes(mediaId)) return prev;
+        return {
+          ...prev,
+          completedMediaIds: [...prev.completedMediaIds, mediaId],
+          xp: prev.xp + 75,
+          lastActiveDate: getTodayIsoDate(),
+        };
+      });
+    },
+    [updateCurrentProgress],
+  );
 
   const recordPronunciationScore = useCallback(
     (itemId: string, score: number): { isNewBest: boolean; xpAwarded: number } => {
@@ -331,7 +434,7 @@ export function useProgress(): UseProgressReturn {
         xp: progressRef.current.xp + xpAwarded,
       };
 
-      setProgress((prev) => ({
+      updateCurrentProgress((prev) => ({
         ...prev,
         pronunciationScores: {
           ...prev.pronunciationScores,
@@ -343,69 +446,80 @@ export function useProgress(): UseProgressReturn {
 
       return { isNewBest, xpAwarded };
     },
-    [],
+    [updateCurrentProgress],
   );
 
-  const rateSrsCard = useCallback((cardId: string, rating: SrsRating): SrsCardState => {
-    const prevCard = progressRef.current.srsCards[cardId];
-    const nextState = computeNextSrsState(cardId, prevCard, rating);
-    const xpGain = rating === 'easy' ? 18 : rating === 'good' ? 12 : 4;
+  const rateSrsCard = useCallback(
+    (cardId: string, rating: SrsRating): SrsCardState => {
+      const prevCard = progressRef.current.srsCards[cardId];
+      const nextState = computeNextSrsState(cardId, prevCard, rating);
+      const xpGain = rating === 'easy' ? 18 : rating === 'good' ? 12 : 4;
 
-    // Keep ref in sync immediately so back-to-back ratings in the same tick see nextState
-    progressRef.current = {
-      ...progressRef.current,
-      srsCards: {
-        ...progressRef.current.srsCards,
-        [cardId]: nextState,
-      },
-    };
-
-    setProgress((prev) => ({
-      ...prev,
-      srsCards: {
-        ...prev.srsCards,
-        [cardId]: nextState,
-      },
-      xp: prev.xp + xpGain,
-      lastActiveDate: getTodayIsoDate(),
-    }));
-
-    return nextState;
-  }, []);
-
-  const markSyntaxComplete = useCallback((exerciseId: string) => {
-    setProgress((prev) => {
-      if (prev.completedSyntaxIds.includes(exerciseId)) return prev;
-      return {
-        ...prev,
-        completedSyntaxIds: [...prev.completedSyntaxIds, exerciseId],
-        xp: prev.xp + 35,
-        lastActiveDate: getTodayIsoDate(),
+      progressRef.current = {
+        ...progressRef.current,
+        srsCards: {
+          ...progressRef.current.srsCards,
+          [cardId]: nextState,
+        },
       };
-    });
-  }, []);
 
-  const recordToneQuizScore = useCallback((scorePercent: number) => {
-    const cleanScore = Math.max(0, Math.min(100, Math.round(scorePercent)));
-    setProgress((prev) => {
-      const improved = cleanScore > prev.toneQuizBestScore;
-      return {
+      updateCurrentProgress((prev) => ({
         ...prev,
-        toneQuizBestScore: Math.max(prev.toneQuizBestScore, cleanScore),
-        xp: prev.xp + (improved ? 50 : 20),
+        srsCards: {
+          ...prev.srsCards,
+          [cardId]: nextState,
+        },
+        xp: prev.xp + xpGain,
         lastActiveDate: getTodayIsoDate(),
-      };
-    });
-  }, []);
+      }));
 
-  const awardXp = useCallback((amount: number) => {
-    if (amount <= 0) return;
-    setProgress((prev) => ({
-      ...prev,
-      xp: prev.xp + amount,
-      lastActiveDate: getTodayIsoDate(),
-    }));
-  }, []);
+      return nextState;
+    },
+    [updateCurrentProgress],
+  );
+
+  const markSyntaxComplete = useCallback(
+    (exerciseId: string) => {
+      updateCurrentProgress((prev) => {
+        if (prev.completedSyntaxIds.includes(exerciseId)) return prev;
+        return {
+          ...prev,
+          completedSyntaxIds: [...prev.completedSyntaxIds, exerciseId],
+          xp: prev.xp + 35,
+          lastActiveDate: getTodayIsoDate(),
+        };
+      });
+    },
+    [updateCurrentProgress],
+  );
+
+  const recordToneQuizScore = useCallback(
+    (scorePercent: number) => {
+      const cleanScore = Math.max(0, Math.min(100, Math.round(scorePercent)));
+      updateCurrentProgress((prev) => {
+        const improved = cleanScore > prev.toneQuizBestScore;
+        return {
+          ...prev,
+          toneQuizBestScore: Math.max(prev.toneQuizBestScore, cleanScore),
+          xp: prev.xp + (improved ? 50 : 20),
+          lastActiveDate: getTodayIsoDate(),
+        };
+      });
+    },
+    [updateCurrentProgress],
+  );
+
+  const awardXp = useCallback(
+    (amount: number) => {
+      if (amount <= 0) return;
+      updateCurrentProgress((prev) => ({
+        ...prev,
+        xp: prev.xp + amount,
+        lastActiveDate: getTodayIsoDate(),
+      }));
+    },
+    [updateCurrentProgress],
+  );
 
   const isCardDue = useCallback(
     (cardId: string) => {
@@ -421,13 +535,21 @@ export function useProgress(): UseProgressReturn {
     [isCardDue],
   );
 
+  const importProgress = useCallback(
+    (next: LearnerProgress) => {
+      const sanitized = sanitizeProgress(next);
+      updateCurrentProgress(() => sanitized);
+    },
+    [updateCurrentProgress],
+  );
+
   const loadDemoProgress = useCallback(() => {
-    setProgress(createDemoProgress());
-  }, []);
+    updateCurrentProgress(() => createDemoProgress());
+  }, [updateCurrentProgress]);
 
   const resetProgress = useCallback(() => {
-    setProgress(createInitialProgress());
-  }, []);
+    updateCurrentProgress(() => createInitialProgress());
+  }, [updateCurrentProgress]);
 
   const levelInfo = useMemo(() => {
     let idx = 0;
@@ -474,6 +596,7 @@ export function useProgress(): UseProgressReturn {
     awardXp,
     isCardDue,
     getDueCardCount,
+    importProgress,
     loadDemoProgress,
     resetProgress,
   };

@@ -427,7 +427,41 @@ export interface PronunciationResult {
 }
 
 /* ============================================================================
- * 8. LEARNER PROGRESS & SM-2-LITE SRS (src/hooks/useProgress.ts)
+ * 8. MULTI-LEARNER AUTH & SESSION (src/utils/authStorage.ts, src/hooks/useAuth.ts)
+ * ========================================================================== */
+
+export type LearnerAvatarColor = 'vermilion' | 'lantern' | 'jade' | 'cobalt';
+
+export interface LearnerAccount {
+  id: string;
+  username: string;
+  displayName: string;
+  normalizedUsername: string;
+  saltHex: string;
+  passwordHashHex: string;
+  avatarColor: LearnerAvatarColor;
+  createdAt: number;
+  lastLoginAt: number;
+}
+
+export interface AuthSession {
+  userId: string;
+  username: string;
+  displayName: string;
+  avatarColor: LearnerAvatarColor;
+  createdAt: number;
+}
+
+export interface SavedAccountSummary {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarColor: LearnerAvatarColor;
+  lastLoginAt: number;
+}
+
+/* ============================================================================
+ * 9. LEARNER PROGRESS & SM-2-LITE SRS (src/hooks/useProgress.ts)
  * ========================================================================== */
 
 export type SrsRating = 'again' | 'good' | 'easy';
