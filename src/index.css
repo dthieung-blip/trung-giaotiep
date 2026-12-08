@@ -1,0 +1,207 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink-950: #0b0d10;
+  --ink-900: #10131a;
+  --ink-850: #141820;
+  --ink-800: #1b212d;
+  --ink-700: #262e3d;
+  --paper-100: #f6f1e7;
+  --paper-200: #f3ede2;
+  --paper-300: #d9d0c1;
+  --paper-400: #a9a091;
+  --vermilion-500: #c83e37;
+  --lantern-400: #dda74f;
+  --jade-400: #4e9a84;
+  --cobalt-400: #6b9ce8;
+}
+
+@layer base {
+  html {
+    background-color: var(--ink-950);
+    color: var(--paper-200);
+    font-family: 'Be Vietnam Pro', 'Noto Sans SC', system-ui, sans-serif;
+    scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'kern' 1, 'liga' 1;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--ink-950);
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -15%, rgba(221, 167, 79, 0.085), transparent 65%),
+      radial-gradient(ellipse 60% 45% at 88% 12%, rgba(200, 62, 55, 0.065), transparent 60%),
+      radial-gradient(ellipse 50% 45% at 10% 80%, rgba(78, 154, 132, 0.055), transparent 60%);
+    overflow-x: hidden;
+  }
+
+  /* Crisp Vietnamese diacritics and serif display line-height */
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+  }
+
+  /* Custom ink-and-gold scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #0b0d10;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #262e3d;
+    border-radius: 9999px;
+    border: 2px solid #0b0d10;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #dda74f;
+  }
+}
+
+@layer components {
+  /* Subtle cinema film-grain overlay */
+  .film-grain {
+    position: relative;
+  }
+
+  .film-grain::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 40;
+    opacity: 0.028;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Lacquered slate surface card */
+  .surface-lacquer {
+    background: linear-gradient(180deg, rgba(24, 29, 39, 0.92) 0%, rgba(16, 20, 28, 0.96) 100%);
+    border: 1px solid rgba(243, 237, 226, 0.08);
+    box-shadow:
+      0 14px 36px -14px rgba(0, 0, 0, 0.72),
+      inset 0 1px 0 0 rgba(243, 237, 226, 0.06);
+  }
+
+  /* Warm rice-paper reading card for high-legibility linguistic study */
+  .surface-rice-paper {
+    background: linear-gradient(180deg, #f8f4ec 0%, #f1eadc 100%);
+    color: #191d24;
+    border: 1px solid rgba(200, 178, 145, 0.55);
+    box-shadow:
+      0 18px 40px -18px rgba(0, 0, 0, 0.65),
+      inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+
+  /* Traditional Chinese vermilion seal-stamp badge (印章) */
+  .seal-stamp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Noto Serif SC', serif;
+    font-weight: 700;
+    color: #f6f1e7;
+    background: linear-gradient(145deg, #d44740 0%, #b3322c 100%);
+    border: 1.5px solid rgba(246, 241, 231, 0.55);
+    box-shadow:
+      inset 0 0 0 2px rgba(179, 50, 44, 0.95),
+      inset 0 0 0 3px rgba(246, 241, 231, 0.3),
+      0 6px 18px -6px rgba(200, 62, 55, 0.6);
+    letter-spacing: 0.06em;
+  }
+
+  .seal-stamp-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Noto Serif SC', serif;
+    font-weight: 600;
+    color: #e05a53;
+    border: 1.5px solid rgba(200, 62, 55, 0.75);
+    background: rgba(200, 62, 55, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(200, 62, 55, 0.25);
+  }
+
+  /* Ambient lantern glow utilities */
+  .lantern-glow {
+    position: relative;
+  }
+
+  .lantern-glow::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: radial-gradient(circle at 20% 0%, rgba(221, 167, 79, 0.2), transparent 55%);
+    pointer-events: none;
+  }
+
+  /* Cinema letterbox frame */
+  .cinema-frame {
+    position: relative;
+    background: radial-gradient(circle at 50% 25%, rgba(27, 33, 45, 0.9), rgba(11, 13, 16, 0.98));
+    border: 1px solid rgba(221, 167, 79, 0.18);
+    box-shadow:
+      0 24px 60px -18px rgba(0, 0, 0, 0.85),
+      0 0 50px -20px rgba(221, 167, 79, 0.22);
+  }
+
+  /* Interactive word gloss highlight */
+  .hanzi-gloss-token {
+    @apply inline-flex flex-col items-center px-1.5 py-1 rounded-md transition-all duration-150 cursor-pointer;
+  }
+
+  .hanzi-gloss-token:hover {
+    background: rgba(221, 167, 79, 0.14);
+    transform: translateY(-1px);
+  }
+}
+
+@layer utilities {
+  .text-gradient-gold {
+    background: linear-gradient(125deg, #f6e7c8 0%, #dda74f 52%, #e8c27a 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .text-gradient-vermilion {
+    background: linear-gradient(125deg, #f3ede2 0%, #e05a53 60%, #c83e37 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .bg-ink-grid {
+    background-image:
+      linear-gradient(to right, rgba(243, 237, 226, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(243, 237, 226, 0.03) 1px, transparent 1px);
+    background-size: 36px 36px;
+  }
+
+  .perspective-1000 {
+    perspective: 1000px;
+  }
+
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+
+  .backface-hidden {
+    backface-visibility: hidden;
+  }
+
+  .rotate-y-180 {
+    transform: rotateY(180deg);
+  }
+}
