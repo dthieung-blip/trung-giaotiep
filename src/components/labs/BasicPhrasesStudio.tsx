@@ -29,6 +29,7 @@ import type {
   BasicPhrase,
   NavigationPayload,
   PhraseCategory,
+  PinyinDisplayMode,
   ToneNumber,
 } from '../../types/learning';
 import type { UseProgressReturn } from '../../hooks/useProgress';
@@ -152,6 +153,9 @@ export const BasicPhrasesStudio: React.FC<BasicPhrasesStudioProps> = ({
   const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
   const [activeRecorderPhraseId, setActiveRecorderPhraseId] = useState<string | null>(null);
   const [showDrillRecorder, setShowDrillRecorder] = useState(false);
+  const [peekedPinyinIds, setPeekedPinyinIds] = useState<Record<string, boolean>>({});
+
+  const pinyinMode: PinyinDisplayMode = progressApi.progress.pinyinMode;
 
   /* Flash Drill State */
   const [drillStyle, setDrillStyle] = useState<DrillStyle>('listen-first');
@@ -440,7 +444,38 @@ export const BasicPhrasesStudio: React.FC<BasicPhrasesStudioProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            {/* 3-Level Pinyin Fading Switcher */}
+            <div
+              className="inline-flex items-center rounded-xl border border-paper-200/12 bg-ink-900 p-0.5"
+              role="group"
+              aria-label="Chế độ hiển thị Pinyin"
+            >
+              {(
+                [
+                  { id: 'full' as const, label: 'Đủ Pinyin' },
+                  { id: 'hover' as const, label: 'Chạm xem' },
+                  { id: 'hidden' as const, label: 'Thuần Hán' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    progressApi.setPinyinMode(opt.id);
+                    setPeekedPinyinIds({});
+                  }}
+                  className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-all ${
+                    pinyinMode === opt.id
+                      ? 'bg-lantern-400 text-ink-950'
+                      : 'text-paper-400 hover:text-paper-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
             <button
               type="button"
               onClick={() => setOnlyUnmastered((v) => !v)}
@@ -450,11 +485,11 @@ export const BasicPhrasesStudio: React.FC<BasicPhrasesStudioProps> = ({
                   : 'border-paper-200/10 bg-ink-850/80 text-paper-300 hover:border-paper-200/25'
               }`}
             >
-              {onlyUnmastered ? 'Đang lọc: Chưa thuộc' : 'Chỉ xem câu chưa thuộc'}
+              {onlyUnmastered ? 'Đang lọc: Chưa thuộc' : 'Chưa thuộc'}
             </button>
 
             <span className="font-mono text-paper-400">
-              {filteredPhrases.length} mẫu câu
+              {filteredPhrases.length} câu
             </span>
           </div>
         </div>
@@ -570,9 +605,40 @@ export const BasicPhrasesStudio: React.FC<BasicPhrasesStudioProps> = ({
                     </div>
                   </button>
 
-                  <div className="mt-1.5 text-sm font-semibold sm:text-base">
-                    <ToneColoredPinyin pinyin={phrase.pinyin} />
-                  </div>
+                  {pinyinMode === 'full' && (
+                    <div className="mt-1.5 text-sm font-semibold sm:text-base">
+                      <ToneColoredPinyin pinyin={phrase.pinyin} />
+                    </div>
+                  )}
+
+                  {pinyinMode === 'hover' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPeekedPinyinIds((prev) => ({
+                          ...prev,
+                          [phrase.id]: !prev[phrase.id],
+                        }))
+                      }
+                      className="group/py mt-1.5 inline-flex items-center gap-2 rounded-lg border border-paper-200/10 bg-ink-900/70 px-2.5 py-1 text-left text-sm font-semibold transition-all hover:border-lantern-400/40"
+                      title="Chạm hoặc di chuột để xem Pinyin"
+                    >
+                      <span
+                        className={`transition-all duration-200 ${
+                          peekedPinyinIds[phrase.id]
+                            ? 'blur-0 opacity-100'
+                            : 'blur-[4px] opacity-65 group-hover/py:blur-0 group-hover/py:opacity-100'
+                        }`}
+                      >
+                        <ToneColoredPinyin pinyin={phrase.pinyin} />
+                      </span>
+                      {!peekedPinyinIds[phrase.id] && (
+                        <span className="font-mono text-[10px] text-paper-400 group-hover/py:hidden">
+                          Chạm xem
+                        </span>
+                      )}
+                    </button>
+                  )}
 
                   <p className="mt-2 text-sm font-medium text-paper-200">
                     {phrase.vietnamese}

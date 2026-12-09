@@ -39,6 +39,7 @@ export interface NavbarProps {
   authApi: UseAuthReturn;
   progressApi: UseProgressReturn;
   dueCardCount: number;
+  totalLessons: number;
   totalPhrases: number;
   totalMedia: number;
   totalScenes: number;
@@ -54,12 +55,12 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
+  { id: 'course', labelVi: 'Khóa học', zhTag: '课程', icon: BookOpen },
   { id: 'overview', labelVi: 'Tổng quan', zhTag: '序幕', icon: Compass },
   { id: 'phrases', labelVi: 'Giao tiếp', zhTag: '口语', icon: MessageCircle },
   { id: 'phonetics', labelVi: 'Ngữ âm', zhTag: '声韵', icon: Waves },
   { id: 'cinema', labelVi: 'Phim & Nhạc', zhTag: '语影', icon: Film },
-  { id: 'roadmap', labelVi: 'Lộ trình', zhTag: '纲要', icon: BookOpen },
-  { id: 'lab', labelVi: 'Hán tự', zhTag: '字法', icon: Layers },
+  { id: 'lab', labelVi: 'Hán tự & SRS', zhTag: '字法', icon: Layers },
 ];
 
 const AVATAR_STYLES: Record<LearnerAvatarColor, string> = {
@@ -82,6 +83,7 @@ export function Navbar({
   authApi,
   progressApi,
   dueCardCount,
+  totalLessons,
   totalPhrases,
   totalMedia,
   totalScenes,
@@ -199,22 +201,22 @@ export function Navbar({
 
   return (
     <header className="sticky top-0 z-50 border-b border-paper-200/8 bg-ink-950/88 backdrop-blur-xl">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between gap-3">
+      <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center justify-between gap-2 sm:gap-3">
           {/* Minimal Prestige Brand Mark */}
           <button
             type="button"
             onClick={() => handleNavClick('overview')}
-            className="group flex items-center gap-2.5 text-left focus:outline-none shrink-0"
+            className="group flex items-center gap-2 sm:gap-2.5 text-left focus:outline-none shrink-0"
           >
             <span className="seal-stamp h-8 w-8 rounded-md text-xs leading-none transition-transform duration-200 group-hover:scale-105 select-none">
               语影
             </span>
             <div className="flex flex-col">
-              <span className="font-hanzi text-base font-bold tracking-wide text-paper-100 group-hover:text-lantern-300 transition-colors leading-none">
+              <span className="font-hanzi text-sm sm:text-base font-bold tracking-wide text-paper-100 group-hover:text-lantern-300 transition-colors leading-none">
                 语影学堂
               </span>
-              <span className="mt-0.5 text-[10px] tracking-[0.14em] uppercase text-paper-400">
+              <span className="hidden sm:block mt-0.5 text-[10px] tracking-[0.14em] uppercase text-paper-400">
                 Hán Ngữ Điện Ảnh
               </span>
             </div>
@@ -224,7 +226,8 @@ export function Navbar({
           <nav aria-label="Điều hướng chính" className="hidden lg:flex items-center gap-1">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const isActive = activeSection === item.id;
+              const isActive =
+                activeSection === item.id || (item.id === 'course' && activeSection === 'roadmap');
               return (
                 <button
                   key={item.id}
@@ -259,14 +262,14 @@ export function Navbar({
           </nav>
 
           {/* Right Auth & Progress Controls + Popover + Mobile Menu */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {!session && (
               <button
                 type="button"
                 onClick={() => openAuthModal()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-lantern-400/40 bg-lantern-400/12 px-3 py-1.5 text-xs font-medium text-lantern-300 hover:bg-lantern-400/22 hover:text-paper-100 transition"
+                className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-lantern-400/40 bg-lantern-400/12 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap text-lantern-300 hover:bg-lantern-400/22 hover:text-paper-100 transition"
               >
-                <LogIn className="h-3.5 w-3.5" />
+                <LogIn className="h-3.5 w-3.5 shrink-0" />
                 <span>Đăng nhập</span>
               </button>
             )}
@@ -280,7 +283,7 @@ export function Navbar({
                 }}
                 aria-expanded={popoverOpen}
                 aria-label="Hồ sơ học viên và tiến độ"
-                className="flex items-center gap-2 rounded-full border border-lantern-400/25 bg-ink-850/90 px-2.5 py-1.5 text-xs transition hover:border-lantern-400/55 hover:bg-ink-800"
+                className="flex items-center gap-1.5 sm:gap-2 rounded-full border border-lantern-400/25 bg-ink-850/90 px-2 sm:px-2.5 py-1.5 text-xs transition hover:border-lantern-400/55 hover:bg-ink-800"
               >
                 {session ? (
                   <>
@@ -289,7 +292,7 @@ export function Navbar({
                     >
                       {getInitials(session.displayName)}
                     </span>
-                    <span className="max-w-[96px] truncate font-medium text-paper-100">
+                    <span className="max-w-[72px] sm:max-w-[96px] truncate font-medium text-paper-100">
                       {session.displayName}
                     </span>
                     <span className="h-3 w-px bg-ink-700" />
@@ -308,7 +311,7 @@ export function Navbar({
                       <Flame className="h-3.5 w-3.5 text-vermilion-400" />
                       {progress.streakDays}d
                     </span>
-                    <span className="inline-flex items-center rounded-full bg-lantern-400/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-lantern-300">
+                    <span className="hidden sm:inline-flex items-center rounded-full bg-lantern-400/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-lantern-300">
                       Lv.{levelInfo.level}
                     </span>
                   </>
@@ -378,6 +381,12 @@ export function Navbar({
                   {/* Compact Progress Metrics */}
                   <div className="mt-3.5 grid grid-cols-2 gap-2 text-xs">
                     <div className="rounded-xl bg-ink-900/90 border border-ink-700/70 p-2.5">
+                      <div className="text-paper-400 text-[11px]">Bài học A0–A1</div>
+                      <div className="mt-0.5 font-mono text-sm font-semibold text-jade-300">
+                        {progress.completedLessons.length} / {totalLessons}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-ink-900/90 border border-ink-700/70 p-2.5">
                       <div className="text-paper-400 text-[11px]">Câu giao tiếp</div>
                       <div className="mt-0.5 font-mono text-sm font-semibold text-lantern-300">
                         {progress.masteredPhrases.length} / {totalPhrases}
@@ -390,15 +399,9 @@ export function Navbar({
                       </div>
                     </div>
                     <div className="rounded-xl bg-ink-900/90 border border-ink-700/70 p-2.5">
-                      <div className="text-paper-400 text-[11px]">Âm vị làm chủ</div>
-                      <div className="mt-0.5 font-mono text-sm font-semibold text-jade-300">
-                        {progress.masteredPhonemes.length} / {totalPhonemes}
-                      </div>
-                    </div>
-                    <div className="rounded-xl bg-ink-900/90 border border-ink-700/70 p-2.5">
-                      <div className="text-paper-400 text-[11px]">Cú pháp · Thanh điệu</div>
+                      <div className="text-paper-400 text-[11px]">Âm vị · Cú pháp</div>
                       <div className="mt-0.5 font-mono text-sm font-semibold text-paper-100">
-                        {progress.completedSyntaxIds.length}/{totalSyntax} · {progress.toneQuizBestScore}%
+                        {progress.masteredPhonemes.length}/{totalPhonemes} · {progress.completedSyntaxIds.length}/{totalSyntax}
                       </div>
                     </div>
                   </div>

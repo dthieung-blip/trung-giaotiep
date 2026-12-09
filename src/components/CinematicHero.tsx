@@ -1,16 +1,18 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowRight,
   AudioLines,
+  BookOpen,
   Film,
-  MessageCircle,
+  Layers,
   Play,
   Volume2,
   Waves,
 } from 'lucide-react';
 import type { AppSection, BackdropTheme, NavigationPayload, ToneNumber } from '../types/learning';
 import type { UseProgressReturn } from '../hooks/useProgress';
+import { GUIDED_LESSONS } from '../data/lessons';
 import { playToneContour, speakMandarin, stopMandarinSpeech } from '../utils/audioEngine';
 import {
   BACKDROP_META,
@@ -165,7 +167,21 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ onNavigate, progre
   const [backdropTheme, setBackdropTheme] = useState<BackdropTheme>('beijing-hutong');
   const voiceTimerRef = useRef<number | null>(null);
 
-  const hasProgress =
+  const completedLessons = progress.completedLessons ?? [];
+  const lessonStepProgress = progress.lessonStepProgress ?? {};
+
+  const hasStartedCourse = useMemo(() => {
+    if (completedLessons.length > 0) return true;
+    return Object.values(lessonStepProgress).some((steps) => Array.isArray(steps) && steps.length > 0);
+  }, [completedLessons, lessonStepProgress]);
+
+  const nextLesson = useMemo(
+    () => GUIDED_LESSONS.find((lesson) => !completedLessons.includes(lesson.id)) ?? null,
+    [completedLessons],
+  );
+
+  const hasAnyProgress =
+    hasStartedCourse ||
     progress.xp > 0 ||
     progress.completedScenes.length > 0 ||
     progress.masteredPhrases.length > 0 ||
@@ -209,12 +225,18 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ onNavigate, progre
   }, []);
 
   const handlePrimaryCta = () => {
-    if (!hasProgress) {
-      onNavigate('phrases');
+    if (hasStartedCourse && nextLesson) {
+      onNavigate('course', { courseTab: 'lessons', lessonId: nextLesson.id });
       return;
     }
-    onNavigate('cinema', { cinemaMode: 'movies' });
+    onNavigate('course', { courseTab: 'lessons' });
   };
+
+  const primaryCtaLabel = !hasStartedCourse
+    ? 'Bắt đầu Khóa học A0–A1'
+    : nextLesson
+      ? `Tiếp tục Bài ${nextLesson.code}`
+      : 'Xem Khóa học A0–A1 (10/10)';
 
   const svgWidth = 340;
   const svgHeight = 132;
@@ -227,7 +249,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ onNavigate, progre
         <CinemaFrameOrnament
           accent="gold"
           labelLeft={currentMeta.labelZh}
-          labelRight="HSK 3.0 · A1–B2"
+          labelRight="A0–A1 · HSK 3.0"
           className="hidden md:block"
         />
 
@@ -283,8 +305,8 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ onNavigate, progre
               </h1>
 
               <p className="mt-5 max-w-xl text-base leading-relaxed text-paper-300 sm:text-lg">
-                Chuẩn hóa ngữ âm Phổ thông cho người Việt, luyện phản xạ câu nói cửa miệng và thấm
-                ngôn ngữ tự nhiên qua thoại phim &amp; nhạc Hoa.
+                Khóa học dẫn dắt từng bước từ con số 0 đến giao tiếp tự nhiên, kết hợp Bảng Pinyin,
+                Flashcard SRS giảm dần Pinyin và 10 tác phẩm phim – nhạc Hoa kinh điển.
               </p>
 
               {/* 2 Clean Action Buttons */}
@@ -295,24 +317,28 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ onNavigate, progre
                   className="group inline-flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-vermilion-500 to-vermilion-600 px-6 py-3.5 text-sm font-semibold text-paper-50 shadow-vermilion transition-all hover:-translate-y-0.5 hover:from-vermilion-400 hover:to-vermilion-500"
                 >
                   <Play className="h-4 w-4 fill-current" />
-                  <span>{hasProgress ? 'Tiếp tục hành trình' : 'Bắt đầu giao tiếp'}</span>
+                  <span>{primaryCtaLabel}</span>
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => onNavigate('phonetics', { phoneticsTab: 'tones' })}
+                  onClick={() => onNavigate('phonetics', { phoneticsTab: 'pinyin' })}
                   className="inline-flex items-center gap-2 rounded-xl border border-paper-200/20 bg-ink-950/70 px-5 py-3.5 text-sm font-medium text-paper-200 backdrop-blur-md transition-all hover:border-lantern-400/50 hover:text-lantern-300"
                 >
                   <AudioLines className="h-4 w-4 text-lantern-400" />
-                  <span>Nghe thử Ngữ Âm</span>
+                  <span>Bảng Pinyin &amp; Ngữ Âm</span>
                 </button>
               </div>
 
-              {hasProgress && (
+              {hasAnyProgress && (
                 <p className="mt-4 font-mono text-xs text-paper-400">
-                  Tiến độ: <span className="text-lantern-300">{progress.xp} XP</span> ·{' '}
-                  {progress.masteredPhrases.length} câu thuộc · {progress.completedScenes.length}/5 màn phim
+                  Tiến độ:{' '}
+                  <span className="text-lantern-300">
+                    {completedLessons.length}/{GUIDED_LESSONS.length} bài
+                  </span>
+                  {hasStartedCourse && nextLesson ? ` · Kế tiếp: ${nextLesson.titleVi}` : ''} ·{' '}
+                  <span className="text-paper-300">{progress.xp} XP</span>
                 </p>
               )}
             </motion.div>
@@ -527,28 +553,35 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ onNavigate, progre
             </motion.div>
           </div>
 
-          {/* 3 Clean, Spacious Quick-Entry Portals */}
-          <div className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-3">
+          {/* 4 Clean, Spacious Quick-Entry Portals */}
+          <div className="mt-14 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
-                icon: <MessageCircle className="h-5 w-5 text-jade-300" />,
-                titleZh: '日常口语',
-                titleVi: 'Câu Giao Tiếp Cơ Bản',
-                descVi: '40+ câu nói cửa miệng nghe – nhại theo 6 tình huống.',
-                action: () => onNavigate('phrases'),
+                icon: <BookOpen className="h-5 w-5 text-vermilion-400" />,
+                titleZh: '进阶课程',
+                titleVi: 'Khóa học 10 bài (A0–A1)',
+                descVi: 'Lộ trình dẫn dắt 4 bước từ con số 0 tới Mini-HSKK.',
+                action: () => onNavigate('course', { courseTab: 'lessons' }),
               },
               {
-                icon: <AudioLines className="h-5 w-5 text-vermilion-400" />,
-                titleZh: '声调语音',
-                titleVi: 'Ngữ Âm & Thanh Điệu',
-                descVi: 'Đường cao độ F0, biến điệu & sửa lỗi phát âm Việt.',
-                action: () => onNavigate('phonetics', { phoneticsTab: 'tones' }),
+                icon: <Layers className="h-5 w-5 text-jade-300" />,
+                titleZh: '字源闪卡',
+                titleVi: 'Flashcard 64+ từ & SRS',
+                descVi: 'Tự động nạp từ sau mỗi bài, chiết tự & ẩn dần Pinyin.',
+                action: () => onNavigate('lab', { workshopTab: 'srs' }),
               },
               {
-                icon: <Film className="h-5 w-5 text-lantern-300" />,
+                icon: <AudioLines className="h-5 w-5 text-lantern-300" />,
+                titleZh: '声调拼音',
+                titleVi: 'Ngữ âm & Bảng Pinyin',
+                descVi: '21 thanh mẫu, 35 vận mẫu, biến điệu & đường cao độ F0.',
+                action: () => onNavigate('phonetics', { phoneticsTab: 'pinyin' }),
+              },
+              {
+                icon: <Film className="h-5 w-5 text-[#8AB4F8]" />,
                 titleZh: '影视金曲',
-                titleVi: 'Phim Ảnh & Nhạc Hoa',
-                descVi: 'Thấm ngữ điệu qua thoại phim kinh điển & lời bài hát.',
+                titleVi: '10 Phim & Nhạc kinh điển',
+                descVi: 'Học theo cấp A1–B1 qua thoại phim & lời bài hát bất hủ.',
                 action: () => onNavigate('cinema', { cinemaMode: 'movies' }),
               },
             ].map((portal) => (
@@ -556,16 +589,16 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ onNavigate, progre
                 key={portal.titleVi}
                 type="button"
                 onClick={portal.action}
-                className="group flex items-start justify-between gap-4 rounded-2xl border border-paper-200/12 bg-ink-950/72 p-5 text-left backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-lantern-400/45 hover:bg-ink-900/85"
+                className="group flex items-start justify-between gap-3 rounded-2xl border border-paper-200/12 bg-ink-950/72 p-4 sm:p-5 text-left backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-lantern-400/45 hover:bg-ink-900/85"
               >
                 <div>
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-2">
                     {portal.icon}
-                    <span className="font-hanzi text-sm text-paper-400 group-hover:text-lantern-300 transition-colors">
+                    <span className="font-hanzi text-xs text-paper-400 group-hover:text-lantern-300 transition-colors">
                       {portal.titleZh}
                     </span>
                   </div>
-                  <h2 className="mt-3 text-base font-semibold text-paper-100 group-hover:text-lantern-300 transition-colors">
+                  <h2 className="mt-3 text-sm font-semibold text-paper-100 group-hover:text-lantern-300 transition-colors sm:text-[15px]">
                     {portal.titleVi}
                   </h2>
                   <p className="mt-1 text-xs leading-relaxed text-paper-400">{portal.descVi}</p>

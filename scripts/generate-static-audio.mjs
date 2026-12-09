@@ -89,6 +89,12 @@ async function collectAllPlayableTexts() {
     const dialogues = await vite.ssrLoadModule('/src/data/dialogues.ts');
     const cinemaMedia = await vite.ssrLoadModule('/src/data/cinemaMedia.ts');
     const vocabulary = await vite.ssrLoadModule('/src/data/vocabulary.ts');
+    let lessons = null;
+    try {
+      lessons = await vite.ssrLoadModule('/src/data/lessons.ts');
+    } catch {
+      lessons = null;
+    }
 
     // Curriculum stages & grammar patterns
     for (const stage of curriculum.CURRICULUM_STAGES ?? []) {
@@ -122,6 +128,18 @@ async function collectAllPlayableTexts() {
     for (const q of phonetics.TONE_QUIZ_ITEMS ?? []) {
       addText(texts, q.audioTextZh);
       addText(texts, q.hanzi);
+    }
+    for (const item of phonetics.PINYIN_CHART_DATA ?? []) {
+      addText(texts, item.sampleHanzi);
+    }
+
+    // Guided Course Lessons (A0–A1 HSKK mini prompts & sample answers)
+    for (const lesson of lessons?.GUIDED_LESSONS ?? []) {
+      const prompt = lesson.step4Output?.hskkPrompt;
+      if (prompt) {
+        addText(texts, prompt.promptZh);
+        addText(texts, prompt.sampleAnswerZh);
+      }
     }
 
     // Basic Everyday Phrases

@@ -26,10 +26,12 @@ import {
 import type {
   AppSection,
   NavigationPayload,
+  PinyinDisplayMode,
   SrsRating,
   SyntaxExercise,
   SyntaxToken,
   VocabCard,
+  VocabTopicTag,
 } from '../../types/learning';
 import type { UseProgressReturn } from '../../hooks/useProgress';
 import {
@@ -37,7 +39,7 @@ import {
   speakMandarin,
   stopMandarinSpeech,
 } from '../../utils/audioEngine';
-import { DIALOGUE_SCENES } from '../../data/dialogues';
+import { GUIDED_LESSONS } from '../../data/lessons';
 import { SYNTAX_EXERCISES, VOCAB_CARDS } from '../../data/vocabulary';
 import { CinemaFrameOrnament, InkWashDivider, VermilionSeal } from '../CinemaArt';
 import { PronunciationRecorder, PronunciationScoreBadge } from './PronunciationRecorder';
@@ -48,8 +50,21 @@ export interface SyntaxHanziWorkshopProps {
   progressApi: UseProgressReturn;
   initialTab?: WorkshopSubTab;
   initialSceneFilter?: string;
+  initialTopicFilter?: VocabTopicTag | 'all';
+  initialLessonFilter?: string;
   onNavigate?: (section: AppSection, payload?: NavigationPayload) => void;
 }
+
+const VOCAB_TOPIC_OPTIONS: { id: VocabTopicTag | 'all'; label: string }[] = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'greeting', label: 'Chào hỏi' },
+  { id: 'dining', label: 'Ẩm thực' },
+  { id: 'travel', label: 'Du lịch' },
+  { id: 'shopping', label: 'Mua sắm' },
+  { id: 'social', label: 'Giao lưu' },
+  { id: 'lifestyle', label: 'Nghệ thuật & Tài chính' },
+  { id: 'core', label: 'Cốt lõi' },
+];
 
 /* ============================================================================
  * Deterministic Shuffle Utility (never starts already in correctOrder)
@@ -106,12 +121,15 @@ const ROLE_LABEL_MAP: Record<string, { label: string; style: string }> = {
 
 export const SyntaxHanziWorkshop: React.FC<SyntaxHanziWorkshopProps> = ({
   progressApi,
-  initialTab = 'syntax',
+  initialTab = 'srs',
   initialSceneFilter,
+  initialTopicFilter = 'all',
+  initialLessonFilter,
   onNavigate,
 }) => {
   const [activeTab, setActiveTab] = useState<WorkshopSubTab>(initialTab);
   const [speakingTag, setSpeakingTag] = useState<string | null>(null);
+  const pinyinMode: PinyinDisplayMode = progressApi.progress.pinyinMode;
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -217,6 +235,8 @@ export const SyntaxHanziWorkshop: React.FC<SyntaxHanziWorkshopProps> = ({
    * MODE B: SRS FLASHCARDS & RADICAL DECOMPOSITION STATE
    * ======================================================================== */
   const [sceneFilter, setSceneFilter] = useState<string>(initialSceneFilter ?? 'all');
+  const [topicFilter, setTopicFilter] = useState<VocabTopicTag | 'all'>(initialTopicFilter);
+  const [lessonFilter, setLessonFilter] = useState<string>(initialLessonFilter ?? 'all');
   const [onlyDueCards, setOnlyDueCards] = useState(false);
   const [cardIndex, setCardIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
@@ -227,26 +247,74 @@ export const SyntaxHanziWorkshop: React.FC<SyntaxHanziWorkshopProps> = ({
   useEffect(() => {
     if (initialSceneFilter) {
       setSceneFilter(initialSceneFilter);
+      setTopicFilter('all');
+      setLessonFilter('all');
       setCardIndex(0);
       setIsFlipped(false);
+    } else {
+      setSceneFilter('all');
     }
   }, [initialSceneFilter]);
 
-  const sceneFilteredCards = useMemo(() => {
-    if (sceneFilter === 'all') return VOCAB_CARDS;
-    return VOCAB_CARDS.filter((c) => c.sceneId === sceneFilter);
-  }, [sceneFilter]);
+  useEffect(() => {
+    setTopicFilter(initialTopicFilter);
+    setCardIndex(0);
+    setIsFlipped(false);
+  }, [initialTopicFilter]);
+
+  useEffect(() => {
+    if (initialLessonFilter) {
+      setLessonFilter(initialLessonFilter);
+      setSceneFilter('all');
+      setTopicFilter('all');
+      setCardIndex(0);
+      setIsFlipped(false);
+    } else {
+      setLessonFilter('all');
+    }
+  }, [initialLessonFilter]);
+
+  const lessonsWithVocab = useMemo(() => {
+    const lessonIdSet = new Set(
+      VOCAB_CARDS.map((c) => c.lessonId).filter((id): id is string => Boolean(id)),
+    );
+    return GUIDED_LESSONS.filter(
+      (lesson) =>
+        lessonIdSet.has(lesson.id) || lesson.step2Core.vocabIds.length > 0,
+    );
+  }, []);
+
+  const scopedCards = useMemo(() => {
+    const activeLessonObj =
+      lessonFilter !== 'all'
+        ? GUIDED_LESSONS.find((l) => l.id === lessonFilter)
+        : undefined;
+    const lessonVocabIds = activeLessonObj
+      ? new Set(activeLessonObj.step2Core.vocabIds)
+      : null;
+
+    return VOCAB_CARDS.filter((card) => {
+      if (sceneFilter !== 'all' && card.sceneId !== sceneFilter) return false;
+      if (topicFilter !== 'all' && card.topicTag !== topicFilter) return false;
+      if (lessonFilter !== 'all') {
+        const matchesLesson =
+          card.lessonId === lessonFilter || Boolean(lessonVocabIds?.has(card.id));
+        if (!matchesLesson) return false;
+      }
+      return true;
+    });
+  }, [sceneFilter, topicFilter, lessonFilter]);
 
   const dueCountInScope = useMemo(
-    () => progressApi.getDueCardCount(sceneFilteredCards.map((c) => c.id)),
-    [progressApi, sceneFilteredCards],
+    () => progressApi.getDueCardCount(scopedCards.map((c) => c.id)),
+    [progressApi, scopedCards],
   );
 
   const visibleCards = useMemo(() => {
-    if (!onlyDueCards) return sceneFilteredCards;
-    const due = sceneFilteredCards.filter((c) => progressApi.isCardDue(c.id));
-    return due.length > 0 ? due : sceneFilteredCards;
-  }, [onlyDueCards, sceneFilteredCards, progressApi]);
+    if (!onlyDueCards) return scopedCards;
+    const due = scopedCards.filter((c) => progressApi.isCardDue(c.id));
+    return due.length > 0 ? due : scopedCards;
+  }, [onlyDueCards, scopedCards, progressApi]);
 
   const activeCard: VocabCard | undefined =
     visibleCards[Math.min(cardIndex, Math.max(0, visibleCards.length - 1))];
@@ -523,6 +591,13 @@ export const SyntaxHanziWorkshop: React.FC<SyntaxHanziWorkshopProps> = ({
       >
         {[
           {
+            id: 'srs' as const,
+            title: 'Thẻ Nhớ Flashcard & SRS',
+            sub: `${VOCAB_CARDS.length} thẻ đa chủ đề · Chiết tự · SM-2`,
+            badge: `${totalDueAll} đến hạn`,
+            icon: BookOpenCheck,
+          },
+          {
             id: 'syntax' as const,
             title: 'Xưởng Ghép Câu',
             sub: 'Cú pháp đối chiếu Việt–Trung',
@@ -530,16 +605,9 @@ export const SyntaxHanziWorkshop: React.FC<SyntaxHanziWorkshopProps> = ({
             icon: Puzzle,
           },
           {
-            id: 'srs' as const,
-            title: 'Thẻ Nhớ SRS & Chiết Tự',
-            sub: 'Bộ thủ chuẩn ngữ văn · SM-2',
-            badge: `${totalDueAll} đến hạn`,
-            icon: BookOpenCheck,
-          },
-          {
             id: 'inkpad' as const,
-            title: 'Bàn Viết 田字格',
-            sub: 'Luyện nét bút lông điện ảnh',
+            title: 'Tập viết (Tự chọn)',
+            sub: 'Bàn viết 田字格 · Không bắt buộc',
             badge: `${VOCAB_CARDS.length} chữ mẫu`,
             icon: PenTool,
           },
@@ -897,71 +965,135 @@ export const SyntaxHanziWorkshop: React.FC<SyntaxHanziWorkshopProps> = ({
       {/* ====================================================================
        * MODE B: SRS FLASHCARDS & RADICAL BREAKDOWN (THẺ NHỚ & CHIẾT TỰ)
        * ==================================================================== */}
-      {activeTab === 'srs' && activeCard && (
+      {activeTab === 'srs' && (
         <div className="space-y-6 animate-fade-in-up">
-          {/* Scene Filter + Due Badge Bar */}
-          <div className="surface-lacquer flex flex-col gap-4 rounded-2xl p-5 lg:flex-row lg:items-center lg:justify-between">
+          {/* Topic + Lesson + Due + Pinyin Fading Filter Bar */}
+          <div className="surface-lacquer space-y-4 rounded-2xl p-5">
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setSceneFilter('all');
-                  setCardIndex(0);
-                  setIsFlipped(false);
-                }}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all ${
-                  sceneFilter === 'all'
-                    ? 'border-lantern-400/65 bg-lantern-400/15 text-lantern-300'
-                    : 'border-paper-200/12 bg-ink-900 text-paper-300 hover:border-paper-200/30'
-                }`}
-              >
-                Tất cả ({VOCAB_CARDS.length})
-              </button>
-              {DIALOGUE_SCENES.map((sc) => {
-                const count = VOCAB_CARDS.filter((c) => c.sceneId === sc.id).length;
-                if (count === 0) return null;
+              {VOCAB_TOPIC_OPTIONS.map((opt) => {
+                const count =
+                  opt.id === 'all'
+                    ? VOCAB_CARDS.length
+                    : VOCAB_CARDS.filter((c) => c.topicTag === opt.id).length;
                 return (
                   <button
-                    key={sc.id}
+                    key={opt.id}
                     type="button"
                     onClick={() => {
-                      setSceneFilter(sc.id);
+                      setTopicFilter(opt.id);
+                      setSceneFilter('all');
                       setCardIndex(0);
                       setIsFlipped(false);
+                      setShowFrontPinyinHint(false);
                     }}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
-                      sceneFilter === sc.id
+                    className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
+                      topicFilter === opt.id && sceneFilter === 'all'
                         ? 'border-lantern-400/65 bg-lantern-400/15 text-lantern-300'
                         : 'border-paper-200/12 bg-ink-900 text-paper-300 hover:border-paper-200/30'
                     }`}
                   >
-                    Cảnh 0{sc.sceneNumber}: {sc.titleZh} ({count})
+                    {opt.label} ({count})
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex items-center gap-3">
-              <span className="rounded-full border border-lantern-400/35 bg-lantern-400/10 px-3 py-1 font-mono text-xs font-semibold text-lantern-300">
-                Đến hạn ôn: {dueCountInScope} thẻ
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-paper-200/10 pt-3.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <select
+                  aria-label="Lọc theo bài học"
+                  value={lessonFilter}
+                  onChange={(e) => {
+                    setLessonFilter(e.target.value);
+                    setSceneFilter('all');
+                    setCardIndex(0);
+                    setIsFlipped(false);
+                    setShowFrontPinyinHint(false);
+                  }}
+                  className="rounded-xl border border-paper-200/15 bg-ink-950 px-3 py-1.5 text-xs font-medium text-paper-200 focus:border-lantern-400/60 focus:outline-none"
+                >
+                  <option value="all">Tất cả bài học ({VOCAB_CARDS.length} thẻ)</option>
+                  {lessonsWithVocab.map((lesson) => (
+                    <option key={lesson.id} value={lesson.id}>
+                      Bài {lesson.code}: {lesson.titleVi}
+                    </option>
+                  ))}
+                </select>
+
+                <span className="rounded-full border border-lantern-400/35 bg-lantern-400/10 px-3 py-1 font-mono text-xs font-semibold text-lantern-300">
+                  Đến hạn: {dueCountInScope}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlyDueCards((v) => !v);
+                    setCardIndex(0);
+                    setIsFlipped(false);
+                  }}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    onlyDueCards
+                      ? 'border-jade-400/60 bg-jade-400/15 text-jade-300'
+                      : 'border-paper-200/15 bg-ink-900 text-paper-300 hover:border-paper-200/30'
+                  }`}
+                >
+                  {onlyDueCards ? 'Đang lọc: Đến hạn ôn' : 'Đến hạn ôn'}
+                </button>
+              </div>
+
+              {/* 3-Level Pinyin Fading Switcher */}
+              <div
+                className="inline-flex items-center rounded-xl border border-paper-200/12 bg-ink-950 p-0.5"
+                role="group"
+                aria-label="Chế độ Pinyin trên thẻ"
+              >
+                {(
+                  [
+                    { id: 'full' as const, label: 'Đủ Pinyin' },
+                    { id: 'hover' as const, label: 'Chạm xem' },
+                    { id: 'hidden' as const, label: 'Thuần Hán' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      progressApi.setPinyinMode(opt.id);
+                      setShowFrontPinyinHint(false);
+                    }}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                      pinyinMode === opt.id
+                        ? 'bg-lantern-400 text-ink-950'
+                        : 'text-paper-400 hover:text-paper-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {!activeCard ? (
+            <div className="surface-lacquer rounded-2xl p-10 text-center">
+              <p className="text-sm font-semibold text-paper-100">
+                Chưa có thẻ từ vựng khớp bộ lọc hiện tại.
+              </p>
               <button
                 type="button"
                 onClick={() => {
-                  setOnlyDueCards((v) => !v);
-                  setCardIndex(0);
-                  setIsFlipped(false);
+                  setTopicFilter('all');
+                  setLessonFilter('all');
+                  setSceneFilter('all');
+                  setOnlyDueCards(false);
                 }}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  onlyDueCards
-                    ? 'border-jade-400/60 bg-jade-400/15 text-jade-300'
-                    : 'border-paper-200/15 bg-ink-900 text-paper-300'
-                }`}
+                className="mt-4 rounded-xl bg-lantern-400 px-4 py-2 text-xs font-semibold text-ink-950 hover:bg-lantern-300"
               >
-                {onlyDueCards ? 'Đang lọc: Đến hạn' : 'Lọc thẻ đến hạn'}
+                Xem toàn bộ {VOCAB_CARDS.length} thẻ
               </button>
             </div>
-          </div>
+          ) : (
+            <>
 
           {srsToast && (
             <div className="flex items-center justify-between rounded-xl border border-jade-400/35 bg-jade-900/25 px-4 py-2.5 text-xs text-jade-300">
@@ -1073,7 +1205,37 @@ export const SyntaxHanziWorkshop: React.FC<SyntaxHanziWorkshopProps> = ({
                       {activeCard.hanzi}
                     </div>
 
-                    {showFrontPinyinHint && (
+                    {pinyinMode === 'full' && (
+                      <div className="mt-3 font-mono text-lg font-semibold text-vermilion-600">
+                        {activeCard.pinyin}{' '}
+                        <span className="text-sm text-ink-600">({activeCard.ipa})</span>
+                      </div>
+                    )}
+
+                    {pinyinMode === 'hover' && (
+                      <button
+                        type="button"
+                        onClick={() => setShowFrontPinyinHint((v) => !v)}
+                        className="group/fpy mt-3 inline-flex items-center gap-2 rounded-xl border border-ink-950/15 bg-paper-50 px-3.5 py-1.5 font-mono text-base font-semibold text-vermilion-600 transition-all hover:border-vermilion-500/40"
+                      >
+                        <span
+                          className={`transition-all duration-200 ${
+                            showFrontPinyinHint
+                              ? 'blur-0 opacity-100'
+                              : 'blur-[5px] opacity-60 group-hover/fpy:blur-0 group-hover/fpy:opacity-100'
+                          }`}
+                        >
+                          {activeCard.pinyin}
+                        </span>
+                        {!showFrontPinyinHint && (
+                          <span className="text-[11px] font-sans text-ink-600 group-hover/fpy:hidden">
+                            Chạm xem Pinyin
+                          </span>
+                        )}
+                      </button>
+                    )}
+
+                    {pinyinMode === 'hidden' && showFrontPinyinHint && (
                       <div className="mt-3 font-mono text-lg font-semibold text-vermilion-600">
                         {activeCard.pinyin}{' '}
                         <span className="text-sm text-ink-600">({activeCard.ipa})</span>
@@ -1083,7 +1245,7 @@ export const SyntaxHanziWorkshop: React.FC<SyntaxHanziWorkshopProps> = ({
                     <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                       <button
                         type="button"
-                        onClick={() => speakText(activeCard.hanzi, `srs-front-${activeCard.id}`, 0.84)}
+                        onClick={() => speakText(activeCard.hanzi, `srs-front-${activeCard.id}`, 0.96)}
                         className="inline-flex items-center gap-2 rounded-xl bg-vermilion-500 px-4 py-2 text-xs font-semibold text-paper-50 shadow-sm transition-colors hover:bg-vermilion-600"
                       >
                         <Volume2
@@ -1091,26 +1253,41 @@ export const SyntaxHanziWorkshop: React.FC<SyntaxHanziWorkshopProps> = ({
                             speakingTag === `srs-front-${activeCard.id}` ? 'animate-pulse' : ''
                           }`}
                         />
-                        <span>Nghe phát âm</span>
+                        <span>Nghe (1.0x)</span>
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => setShowFrontPinyinHint((v) => !v)}
+                        onClick={() => speakText(activeCard.hanzi, `srs-front-slow-${activeCard.id}`, 0.72)}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-ink-950/20 bg-paper-50 px-3.5 py-2 text-xs font-semibold text-ink-800 hover:bg-paper-200"
                       >
-                        {showFrontPinyinHint ? (
-                          <>
-                            <EyeOff className="h-3.5 w-3.5" />
-                            <span>Ẩn Pinyin</span>
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="h-3.5 w-3.5" />
-                            <span>Gợi ý Pinyin</span>
-                          </>
-                        )}
+                        <Volume2
+                          className={`h-3.5 w-3.5 ${
+                            speakingTag === `srs-front-slow-${activeCard.id}` ? 'animate-pulse' : ''
+                          }`}
+                        />
+                        <span>Chậm (0.75x)</span>
                       </button>
+
+                      {pinyinMode === 'hidden' && (
+                        <button
+                          type="button"
+                          onClick={() => setShowFrontPinyinHint((v) => !v)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-ink-950/20 bg-paper-50 px-3.5 py-2 text-xs font-semibold text-ink-800 hover:bg-paper-200"
+                        >
+                          {showFrontPinyinHint ? (
+                            <>
+                              <EyeOff className="h-3.5 w-3.5" />
+                              <span>Ẩn Pinyin</span>
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>Gợi ý Pinyin</span>
+                            </>
+                          )}
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -1338,6 +1515,8 @@ export const SyntaxHanziWorkshop: React.FC<SyntaxHanziWorkshopProps> = ({
               </div>
             </div>
           </div>
+            </>
+          )}
         </div>
       )}
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { LearnerProgress, SrsCardState, SrsRating } from '../types/learning';
+import type { LearnerProgress, PinyinDisplayMode, SrsCardState, SrsRating } from '../types/learning';
 import { getProgressStorageKey, GUEST_PROGRESS_STORAGE_KEY } from '../utils/authStorage';
 
 export const PROGRESS_STORAGE_KEY = GUEST_PROGRESS_STORAGE_KEY;
@@ -20,6 +20,9 @@ export function createInitialProgress(): LearnerProgress {
     masteredPhonemes: [],
     masteredPhrases: [],
     completedMediaIds: [],
+    completedLessons: [],
+    lessonStepProgress: {},
+    pinyinMode: 'full',
     pronunciationScores: {},
     srsCards: {},
     completedSyntaxIds: [],
@@ -48,6 +51,13 @@ export function createDemoProgress(): LearnerProgress {
     ],
     masteredPhrases: ['phr-gr-1', 'phr-gr-2', 'phr-gr-3', 'phr-gr-4', 'phr-po-1'],
     completedMediaIds: ['media-movie-huayang', 'media-song-yueliang'],
+    completedLessons: ['lesson-0-1', 'lesson-0-2'],
+    lessonStepProgress: {
+      'lesson-0-1': [1, 2, 3, 4],
+      'lesson-0-2': [1, 2, 3, 4],
+      'lesson-0-3': [1, 2],
+    },
+    pinyinMode: 'full',
     pronunciationScores: {
       'voc-nin': 91,
       'voc-cha': 86,
@@ -120,6 +130,31 @@ function sanitizeNumberMap(value: unknown): Record<string, number> {
   return out;
 }
 
+function sanitizeLessonStepProgress(value: unknown): Record<string, number[]> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const out: Record<string, number[]> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (!Array.isArray(v)) continue;
+    const validSteps = Array.from(
+      new Set(
+        v.filter(
+          (step): step is number =>
+            typeof step === 'number' && Number.isInteger(step) && step >= 1 && step <= 4,
+        ),
+      ),
+    ).sort((a, b) => a - b);
+    if (validSteps.length > 0) {
+      out[k] = validSteps;
+    }
+  }
+  return out;
+}
+
+function sanitizePinyinMode(value: unknown): PinyinDisplayMode {
+  if (value === 'full' || value === 'hover' || value === 'hidden') return value;
+  return 'full';
+}
+
 function sanitizeSrsCards(value: unknown): Record<string, SrsCardState> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const out: Record<string, SrsCardState> = {};
@@ -173,6 +208,9 @@ export function sanitizeProgress(raw: unknown): LearnerProgress {
     masteredPhonemes: sanitizeStringArray(parsed.masteredPhonemes),
     masteredPhrases: sanitizeStringArray(parsed.masteredPhrases),
     completedMediaIds: sanitizeStringArray(parsed.completedMediaIds),
+    completedLessons: sanitizeStringArray(parsed.completedLessons),
+    lessonStepProgress: sanitizeLessonStepProgress(parsed.lessonStepProgress),
+    pinyinMode: sanitizePinyinMode(parsed.pinyinMode),
     pronunciationScores: sanitizeNumberMap(parsed.pronunciationScores),
     srsCards: sanitizeSrsCards(parsed.srsCards),
     completedSyntaxIds: sanitizeStringArray(parsed.completedSyntaxIds),
@@ -267,6 +305,12 @@ export interface UseProgressReturn {
   toggleMasteredPhoneme: (phonemeId: string) => void;
   toggleMasteredPhrase: (phraseId: string) => void;
   markMediaComplete: (mediaId: string) => void;
+  setPinyinMode: (mode: PinyinDisplayMode) => void;
+  markLessonStepComplete: (lessonId: string, step: 1 | 2 | 3 | 4) => void;
+  completeLesson: (
+    lessonId: string,
+    unlockedVocabIds: string[],
+  ) => { isFirstCompletion: boolean; newlySeededCount: number; xpAwarded: number };
   recordPronunciationScore: (itemId: string, score: number) => { isNewBest: boolean; xpAwarded: number };
   rateSrsCard: (cardId: string, rating: SrsRating) => SrsCardState;
   markSyntaxComplete: (exerciseId: string) => void;
@@ -401,6 +445,117 @@ export function useProgress(userId?: string | null): UseProgressReturn {
           lastActiveDate: getTodayIsoDate(),
         };
       });
+    },
+    [updateCurrentProgress],
+  );
+
+  const setPinyinMode = useCallback(
+    (mode: PinyinDisplayMode) => {
+      updateCurrentProgress((prev) => {
+        if (prev.pinyinMode === mode) return prev;
+        return {
+          ...prev,
+          pinyinMode: mode,
+        };
+      });
+    },
+    [updateCurrentProgress],
+  );
+
+  const markLessonStepComplete = useCallback(
+    (lessonId: string, step: 1 | 2 | 3 | 4) => {
+      if (!lessonId) return;
+      updateCurrentProgress((prev) => {
+        const existing = prev.lessonStepProgress[lessonId] ?? [];
+        if (existing.includes(step)) return prev;
+        const nextSteps = [...existing, step].sort((a, b) => a - b);
+        return {
+          ...prev,
+          lessonStepProgress: {
+            ...prev.lessonStepProgress,
+            [lessonId]: nextSteps,
+          },
+          xp: prev.xp + 15,
+          lastActiveDate: getTodayIsoDate(),
+        };
+      });
+    },
+    [updateCurrentProgress],
+  );
+
+  const completeLesson = useCallback(
+    (
+      lessonId: string,
+      unlockedVocabIds: string[],
+    ): { isFirstCompletion: boolean; newlySeededCount: number; xpAwarded: number } => {
+      if (!lessonId) {
+        return { isFirstCompletion: false, newlySeededCount: 0, xpAwarded: 0 };
+      }
+
+      const now = Date.now();
+      const snapshot = progressRef.current;
+      const isFirstCompletion = !snapshot.completedLessons.includes(lessonId);
+      const xpAwarded = isFirstCompletion ? 120 : 0;
+
+      const nextSrsCards: Record<string, SrsCardState> = { ...snapshot.srsCards };
+      let newlySeededCount = 0;
+      for (const vocabId of unlockedVocabIds) {
+        if (vocabId && !nextSrsCards[vocabId]) {
+          nextSrsCards[vocabId] = {
+            cardId: vocabId,
+            ease: 2.5,
+            interval: 0,
+            repetitions: 0,
+            nextReview: now,
+          };
+          newlySeededCount += 1;
+        }
+      }
+
+      const nextCompletedLessons = isFirstCompletion
+        ? [...snapshot.completedLessons, lessonId]
+        : snapshot.completedLessons;
+
+      progressRef.current = {
+        ...snapshot,
+        completedLessons: nextCompletedLessons,
+        lessonStepProgress: {
+          ...snapshot.lessonStepProgress,
+          [lessonId]: [1, 2, 3, 4],
+        },
+        srsCards: nextSrsCards,
+        xp: snapshot.xp + xpAwarded,
+        lastActiveDate: getTodayIsoDate(),
+      };
+
+      updateCurrentProgress((prev) => {
+        const mergedSrs: Record<string, SrsCardState> = { ...prev.srsCards };
+        for (const vocabId of unlockedVocabIds) {
+          if (vocabId && !mergedSrs[vocabId]) {
+            mergedSrs[vocabId] = {
+              cardId: vocabId,
+              ease: 2.5,
+              interval: 0,
+              repetitions: 0,
+              nextReview: now,
+            };
+          }
+        }
+        const alreadyDone = prev.completedLessons.includes(lessonId);
+        return {
+          ...prev,
+          completedLessons: alreadyDone ? prev.completedLessons : [...prev.completedLessons, lessonId],
+          lessonStepProgress: {
+            ...prev.lessonStepProgress,
+            [lessonId]: [1, 2, 3, 4],
+          },
+          srsCards: mergedSrs,
+          xp: prev.xp + (alreadyDone ? 0 : 120),
+          lastActiveDate: getTodayIsoDate(),
+        };
+      });
+
+      return { isFirstCompletion, newlySeededCount, xpAwarded };
     },
     [updateCurrentProgress],
   );
@@ -589,6 +744,9 @@ export function useProgress(userId?: string | null): UseProgressReturn {
     toggleMasteredPhoneme,
     toggleMasteredPhrase,
     markMediaComplete,
+    setPinyinMode,
+    markLessonStepComplete,
+    completeLesson,
     recordPronunciationScore,
     rateSrsCard,
     markSyntaxComplete,

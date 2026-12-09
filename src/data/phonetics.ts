@@ -1,5 +1,6 @@
 import type {
   PhonemeItem,
+  PinyinChartItem,
   ToneInfo,
   ToneQuizItem,
   ToneSandhiRule,
@@ -928,4 +929,87 @@ export const TONE_QUIZ_ITEMS: ToneQuizItem[] = [
     correctOptionId: 'b',
     explanationVi: '不 chỉ biến thành bú trước Thanh 4; trước Thanh 3 (好) giữ nguyên bù hǎo.',
   },
+];
+
+/* ============================================================================
+ * PINYIN CHART DATA: 21 THANH MẪU (INITIALS) + 35 VẬN MẪU (FINALS)
+ * ========================================================================== */
+
+export const PINYIN_CHART_DATA: PinyinChartItem[] = [
+  // 1. Âm môi (4)
+  { id: 'pc-i-b', symbol: 'b', kind: 'initial', groupVi: 'Âm môi', ipa: '/p/', sampleHanzi: '八', samplePinyin: 'bā', cueVi: 'Vô thanh không bật hơi (gần "p" Việt, không phải "b").' },
+  { id: 'pc-i-p', symbol: 'p', kind: 'initial', groupVi: 'Âm môi', ipa: '/pʰ/', sampleHanzi: '怕', samplePinyin: 'pà', cueVi: 'Hai môi mím rồi bật luồng hơi thật mạnh.' },
+  { id: 'pc-i-m', symbol: 'm', kind: 'initial', groupVi: 'Âm môi', ipa: '/m/', sampleHanzi: '妈', samplePinyin: 'mā', cueVi: 'Âm mũi hai môi giống "m" tiếng Việt.' },
+  { id: 'pc-i-f', symbol: 'f', kind: 'initial', groupVi: 'Âm môi', ipa: '/f/', sampleHanzi: '发', samplePinyin: 'fā', cueVi: 'Răng trên chạm môi dưới, giống "ph" tiếng Việt.' },
+
+  // 2. Âm đầu lưỡi giữa (4)
+  { id: 'pc-i-d', symbol: 'd', kind: 'initial', groupVi: 'Đầu lưỡi giữa', ipa: '/t/', sampleHanzi: '大', samplePinyin: 'dà', cueVi: 'Không bật hơi như "t" tiếng Việt (không đọc "đ").' },
+  { id: 'pc-i-t', symbol: 't', kind: 'initial', groupVi: 'Đầu lưỡi giữa', ipa: '/tʰ/', sampleHanzi: '他', samplePinyin: 'tā', cueVi: 'Bật hơi mạnh giống "th" tiếng Việt.' },
+  { id: 'pc-i-n', symbol: 'n', kind: 'initial', groupVi: 'Đầu lưỡi giữa', ipa: '/n/', sampleHanzi: '你', samplePinyin: 'nǐ', cueVi: 'Âm mũi đầu lưỡi giống "n" tiếng Việt.' },
+  { id: 'pc-i-l', symbol: 'l', kind: 'initial', groupVi: 'Đầu lưỡi giữa', ipa: '/l/', sampleHanzi: '来', samplePinyin: 'lái', cueVi: 'Âm biên đầu lưỡi giống "l" tiếng Việt.' },
+
+  // 3. Âm gốc lưỡi (3)
+  { id: 'pc-i-g', symbol: 'g', kind: 'initial', groupVi: 'Gốc lưỡi', ipa: '/k/', sampleHanzi: '高', samplePinyin: 'gāo', cueVi: 'Âm tắc như "c/k" tiếng Việt (không đọc "g" Việt).' },
+  { id: 'pc-i-k', symbol: 'k', kind: 'initial', groupVi: 'Gốc lưỡi', ipa: '/kʰ/', sampleHanzi: '看', samplePinyin: 'kàn', cueVi: 'Gốc lưỡi bật hơi dứt khoát (không xát dài như "kh").' },
+  { id: 'pc-i-h', symbol: 'h', kind: 'initial', groupVi: 'Gốc lưỡi', ipa: '/x/', sampleHanzi: '好', samplePinyin: 'hǎo', cueVi: 'Âm xát gốc lưỡi nhẹ giữa "h" và "kh" tiếng Việt.' },
+
+  // 4. Âm mặt lưỡi (3)
+  { id: 'pc-i-j', symbol: 'j', kind: 'initial', groupVi: 'Mặt lưỡi', ipa: '/tɕ/', sampleHanzi: '家', samplePinyin: 'jiā', cueVi: 'Đầu lưỡi hạ sau răng dưới, mặt lưỡi ép ngạc, không bật hơi.' },
+  { id: 'pc-i-q', symbol: 'q', kind: 'initial', groupVi: 'Mặt lưỡi', ipa: '/tɕʰ/', sampleHanzi: '请', samplePinyin: 'qǐng', cueVi: 'Vị trí như j nhưng đẩy luồng hơi sắc và mạnh.' },
+  { id: 'pc-i-x', symbol: 'x', kind: 'initial', groupVi: 'Mặt lưỡi', ipa: '/ɕ/', sampleHanzi: '小', samplePinyin: 'xiǎo', cueVi: 'Âm xát mặt lưỡi mảnh cao hơn "x" tiếng Việt.' },
+
+  // 5. Âm quặt lưỡi (4)
+  { id: 'pc-i-zh', symbol: 'zh', kind: 'initial', groupVi: 'Quặt lưỡi', ipa: '/ʈʂ/', sampleHanzi: '这', samplePinyin: 'zhè', cueVi: 'Cong đầu lưỡi chạm vòm cứng, không bật hơi.' },
+  { id: 'pc-i-ch', symbol: 'ch', kind: 'initial', groupVi: 'Quặt lưỡi', ipa: '/ʈʂʰ/', sampleHanzi: '茶', samplePinyin: 'chá', cueVi: 'Cong đầu lưỡi như zh và bật luồng hơi mạnh.' },
+  { id: 'pc-i-sh', symbol: 'sh', kind: 'initial', groupVi: 'Quặt lưỡi', ipa: '/ʂ/', sampleHanzi: '书', samplePinyin: 'shū', cueVi: 'Đầu lưỡi cong tạo khe xát trầm dày (gần "s" miền Nam).' },
+  { id: 'pc-i-r', symbol: 'r', kind: 'initial', groupVi: 'Quặt lưỡi', ipa: '/ʐ/', sampleHanzi: '热', samplePinyin: 'rè', cueVi: 'Vị trí như sh nhưng rung nhẹ dây thanh, không rung lưỡi.' },
+
+  // 6. Âm đầu lưỡi trước (3)
+  { id: 'pc-i-z', symbol: 'z', kind: 'initial', groupVi: 'Đầu lưỡi trước', ipa: '/ts/', sampleHanzi: '早', samplePinyin: 'zǎo', cueVi: 'Lưỡi phẳng chạm sau răng cửa, vô thanh không bật hơi.' },
+  { id: 'pc-i-c', symbol: 'c', kind: 'initial', groupVi: 'Đầu lưỡi trước', ipa: '/tsʰ/', sampleHanzi: '菜', samplePinyin: 'cài', cueVi: 'Lưỡi phẳng như z nhưng bật hơi thật sắc.' },
+  { id: 'pc-i-s', symbol: 's', kind: 'initial', groupVi: 'Đầu lưỡi trước', ipa: '/s/', sampleHanzi: '三', samplePinyin: 'sān', cueVi: 'Âm xát đầu lưỡi phẳng giống "x" tiếng Việt.' },
+
+  // ===== 35 VẬN MẪU (FINALS) =====
+  // 1. Vận mẫu đơn & đặc biệt (7)
+  { id: 'pc-f-a', symbol: 'a', kind: 'final', groupVi: 'Vận mẫu đơn', ipa: '/a/', sampleHanzi: '阿', samplePinyin: 'ā', cueVi: 'Mở rộng miệng tự nhiên giống "a" tiếng Việt.' },
+  { id: 'pc-f-o', symbol: 'o', kind: 'final', groupVi: 'Vận mẫu đơn', ipa: '/o/', sampleHanzi: '波', samplePinyin: 'bō', cueVi: 'Tròn môi sau b/p/m/f, hơi lướt nhẹ uo.' },
+  { id: 'pc-f-e', symbol: 'e', kind: 'final', groupVi: 'Vận mẫu đơn', ipa: '/ɤ/', sampleHanzi: '鹅', samplePinyin: 'é', cueVi: 'Môi dẹt không tròn, giữa "ơ" và "ưa" tiếng Việt.' },
+  { id: 'pc-f-i', symbol: 'i', kind: 'final', groupVi: 'Vận mẫu đơn', ipa: '/i/', sampleHanzi: '衣', samplePinyin: 'yī', cueVi: 'Khóe miệng kéo ngang giống "i" (trừ sau z/c/s, zh/ch/sh/r).' },
+  { id: 'pc-f-u', symbol: 'u', kind: 'final', groupVi: 'Vận mẫu đơn', ipa: '/u/', sampleHanzi: '乌', samplePinyin: 'wū', cueVi: 'Chu tròn môi nhỏ gọn, sâu hơn "u" tiếng Việt.' },
+  { id: 'pc-f-v', symbol: 'ü', kind: 'final', groupVi: 'Vận mẫu đơn', ipa: '/y/', sampleHanzi: '鱼', samplePinyin: 'yú', cueVi: 'Lưỡi ở vị trí "i", môi chu chặt khóa cứng (không đọc "uy").' },
+  { id: 'pc-f-er', symbol: 'er', kind: 'final', groupVi: 'Vận mẫu đơn', ipa: '/ɚ/', sampleHanzi: '二', samplePinyin: 'èr', cueVi: 'Đọc "ơ" đồng thời uốn cong đầu lưỡi lên.' },
+
+  // 2. Vận mẫu kép (13)
+  { id: 'pc-f-ai', symbol: 'ai', kind: 'final', groupVi: 'Vận mẫu kép', ipa: '/ai/', sampleHanzi: '爱', samplePinyin: 'ài', cueVi: 'Trượt từ a sang i, gọn hơn "ai" tiếng Việt.' },
+  { id: 'pc-f-ei', symbol: 'ei', kind: 'final', groupVi: 'Vận mẫu kép', ipa: '/ei/', sampleHanzi: '杯', samplePinyin: 'bēi', cueVi: 'Gần "ây" tiếng Việt nhưng khởi rõ từ e.' },
+  { id: 'pc-f-ao', symbol: 'ao', kind: 'final', groupVi: 'Vận mẫu kép', ipa: '/au/', sampleHanzi: '好', samplePinyin: 'hǎo', cueVi: 'Trượt từ a sang u tròn môi (gần "ao" nhưng khép môi hơn).' },
+  { id: 'pc-f-ou', symbol: 'ou', kind: 'final', groupVi: 'Vận mẫu kép', ipa: '/ou/', sampleHanzi: '欧', samplePinyin: 'ōu', cueVi: 'Khởi từ ô tròn môi rồi khép dần về u.' },
+  { id: 'pc-f-ia', symbol: 'ia', kind: 'final', groupVi: 'Vận mẫu kép', ipa: '/ja/', sampleHanzi: '家', samplePinyin: 'jiā', cueVi: 'Lướt nhanh i sang a (gần "ia" sắc gọn).' },
+  { id: 'pc-f-ie', symbol: 'ie', kind: 'final', groupVi: 'Vận mẫu kép', ipa: '/jɛ/', sampleHanzi: '谢', samplePinyin: 'xiè', cueVi: 'Lướt nhanh i sang ê mở (gần "iê").' },
+  { id: 'pc-f-iao', symbol: 'iao', kind: 'final', groupVi: 'Vận mẫu kép', ipa: '/jau/', sampleHanzi: '小', samplePinyin: 'xiǎo', cueVi: 'Lướt mượt i → a → o thành một âm tiết liền.' },
+  { id: 'pc-f-iu', symbol: 'iu (iou)', kind: 'final', groupVi: 'Vận mẫu kép', ipa: '/jou/', sampleHanzi: '六', samplePinyin: 'liù', cueVi: 'Đọc lướt i-âu; dấu thanh luôn đặt trên chữ u!' },
+  { id: 'pc-f-ua', symbol: 'ua', kind: 'final', groupVi: 'Vận mẫu kép', ipa: '/wa/', sampleHanzi: '花', samplePinyin: 'huā', cueVi: 'Chu môi u rồi mở nhanh sang a ("oa").' },
+  { id: 'pc-f-uo', symbol: 'uo', kind: 'final', groupVi: 'Vận mẫu kép', ipa: '/wo/', sampleHanzi: '国', samplePinyin: 'guó', cueVi: 'Lướt tròn môi u sang ô gọn ("ua/uô").' },
+  { id: 'pc-f-uai', symbol: 'uai', kind: 'final', groupVi: 'Vận mẫu kép', ipa: '/wai/', sampleHanzi: '快', samplePinyin: 'kuài', cueVi: 'Chu môi u rồi mở mượt sang ai ("oai").' },
+  { id: 'pc-f-ui', symbol: 'ui (uei)', kind: 'final', groupVi: 'Vận mẫu kép', ipa: '/wei/', sampleHanzi: '水', samplePinyin: 'shuǐ', cueVi: 'Đọc u-ây (gần "uây"); dấu thanh luôn đặt trên chữ i!' },
+  { id: 'pc-f-ve', symbol: 'üe', kind: 'final', groupVi: 'Vận mẫu kép', ipa: '/ɥɛ/', sampleHanzi: '月', samplePinyin: 'yuè', cueVi: 'Khởi tròn môi /y/ rồi mở sang ê (sau j/q/x/y viết ue).' },
+
+  // 3. Vận mẫu mũi trước -n (8)
+  { id: 'pc-f-an', symbol: 'an', kind: 'final', groupVi: 'Vận mẫu mũi -n', ipa: '/an/', sampleHanzi: '安', samplePinyin: 'ān', cueVi: 'Kết thúc bằng đầu lưỡi chạm lợi trên.' },
+  { id: 'pc-f-en', symbol: 'en', kind: 'final', groupVi: 'Vận mẫu mũi -n', ipa: '/ən/', sampleHanzi: '恩', samplePinyin: 'ēn', cueVi: 'Âm "ân" gọn, đầu lưỡi khép rõ sau răng trên.' },
+  { id: 'pc-f-in', symbol: 'in', kind: 'final', groupVi: 'Vận mẫu mũi -n', ipa: '/in/', sampleHanzi: '音', samplePinyin: 'yīn', cueVi: 'Đầu lưỡi chạm lợi trên, tách biệt với -ing.' },
+  { id: 'pc-f-vn', symbol: 'ün', kind: 'final', groupVi: 'Vận mẫu mũi -n', ipa: '/yn/', sampleHanzi: '云', samplePinyin: 'yún', cueVi: 'Giữ tròn môi /y/ rồi khép đầu lưỡi -n (sau j/q/x/y viết un).' },
+  { id: 'pc-f-ian', symbol: 'ian', kind: 'final', groupVi: 'Vận mẫu mũi -n', ipa: '/jɛn/', sampleHanzi: '天', samplePinyin: 'tiān', cueVi: 'Chữ a biến sắc thành e mở: đọc gần "iên", không đọc "ian"!' },
+  { id: 'pc-f-uan', symbol: 'uan', kind: 'final', groupVi: 'Vận mẫu mũi -n', ipa: '/wan/', sampleHanzi: '观', samplePinyin: 'guān', cueVi: 'Chu môi u rồi mở sang an ("oan").' },
+  { id: 'pc-f-un', symbol: 'un (uen)', kind: 'final', groupVi: 'Vận mẫu mũi -n', ipa: '/wən/', sampleHanzi: '春', samplePinyin: 'chūn', cueVi: 'Đọc lướt u-ân ("uân"), không đọc "un" như tiếng Việt!' },
+  { id: 'pc-f-van', symbol: 'üan', kind: 'final', groupVi: 'Vận mẫu mũi -n', ipa: '/ɥɛn/', sampleHanzi: '圆', samplePinyin: 'yuán', cueVi: 'Tròn môi /y/ rồi mở sang "ên" (sau j/q/x/y viết uan).' },
+
+  // 4. Vận mẫu mũi sau -ng (7)
+  { id: 'pc-f-ang', symbol: 'ang', kind: 'final', groupVi: 'Vận mẫu mũi -ng', ipa: '/ɑŋ/', sampleHanzi: '昂', samplePinyin: 'áng', cueVi: 'Mở rộng a sau và ngân sâu bằng gốc lưỡi -ng.' },
+  { id: 'pc-f-eng', symbol: 'eng', kind: 'final', groupVi: 'Vận mẫu mũi -ng', ipa: '/əŋ/', sampleHanzi: '灯', samplePinyin: 'dēng', cueVi: 'Âm "âng" vang sâu ở khoang mũi sau.' },
+  { id: 'pc-f-ing', symbol: 'ing', kind: 'final', groupVi: 'Vận mẫu mũi -ng', ipa: '/iŋ/', sampleHanzi: '英', samplePinyin: 'yīng', cueVi: 'Gốc lưỡi nâng vang sau, tránh đọc lẫn thành -in.' },
+  { id: 'pc-f-ong', symbol: 'ong', kind: 'final', groupVi: 'Vận mẫu mũi -ng', ipa: '/ʊŋ/', sampleHanzi: '东', samplePinyin: 'dōng', cueVi: 'Tròn môi gần "ung" nhưng mở hơn một chút.' },
+  { id: 'pc-f-iang', symbol: 'iang', kind: 'final', groupVi: 'Vận mẫu mũi -ng', ipa: '/jɑŋ/', sampleHanzi: '想', samplePinyin: 'xiǎng', cueVi: 'Lướt nhanh i sang ang vang sâu.' },
+  { id: 'pc-f-uang', symbol: 'uang', kind: 'final', groupVi: 'Vận mẫu mũi -ng', ipa: '/wɑŋ/', sampleHanzi: '光', samplePinyin: 'guāng', cueVi: 'Chu môi u rồi mở rộng ang ("oang").' },
+  { id: 'pc-f-iong', symbol: 'iong', kind: 'final', groupVi: 'Vận mẫu mũi -ng', ipa: '/jʊŋ/', sampleHanzi: '拥', samplePinyin: 'yōng', cueVi: 'Lướt nhanh i sang ong tròn môi ("iung").' },
 ];

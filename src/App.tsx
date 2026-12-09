@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BookOpen, Compass, Film, Layers, MessageCircle, Waves } from 'lucide-react';
-import type { AppSection, NavigationPayload } from './types/learning';
+import type { AppSection, NavigationPayload, VocabTopicTag } from './types/learning';
 import { useAuth } from './hooks/useAuth';
 import { useProgress } from './hooks/useProgress';
 import { stopMandarinSpeech } from './utils/audioEngine';
+import { GUIDED_LESSONS } from './data/lessons';
 import { BASIC_PHRASES } from './data/phrases';
 import { CINEMA_MEDIA_ITEMS } from './data/cinemaMedia';
 import { DIALOGUE_SCENES } from './data/dialogues';
@@ -14,55 +15,87 @@ import { AuthModal } from './components/AuthModal';
 import { Navbar } from './components/Navbar';
 import { CinematicHero } from './components/CinematicHero';
 import { AcademicFrameworkView } from './components/AcademicFrameworkView';
-import { RoadmapView } from './components/RoadmapView';
 import { VermilionSeal } from './components/CinemaArt';
+import { GuidedCourseStudio } from './components/labs/GuidedCourseStudio';
 import { BasicPhrasesStudio } from './components/labs/BasicPhrasesStudio';
 import { TonePhoneticsLab } from './components/labs/TonePhoneticsLab';
 import { CinematicDialogueStudio } from './components/labs/CinematicDialogueStudio';
 import { SyntaxHanziWorkshop } from './components/labs/SyntaxHanziWorkshop';
 
-const VALID_SECTIONS: AppSection[] = ['overview', 'phrases', 'phonetics', 'cinema', 'roadmap', 'lab'];
+const VALID_SECTIONS: AppSection[] = [
+  'course',
+  'overview',
+  'phrases',
+  'phonetics',
+  'cinema',
+  'lab',
+  'roadmap',
+];
 
-function getInitialSectionFromHash(): AppSection {
-  if (typeof window === 'undefined') return 'overview';
+function parseInitialRouteFromHash(): {
+  section: Exclude<AppSection, 'roadmap'>;
+  courseTab?: 'lessons' | 'roadmap';
+} {
+  if (typeof window === 'undefined') return { section: 'overview' };
   const raw = window.location.hash.replace('#', '').trim() as AppSection;
-  if (VALID_SECTIONS.includes(raw)) return raw;
-  return 'overview';
+  if (!VALID_SECTIONS.includes(raw)) return { section: 'overview' };
+  if (raw === 'roadmap') {
+    return { section: 'course', courseTab: 'roadmap' };
+  }
+  return { section: raw };
 }
 
 export function App() {
   const authApi = useAuth();
   const progressApi = useProgress(authApi.session?.userId ?? null);
-  const [activeSection, setActiveSection] = useState<AppSection>(getInitialSectionFromHash);
+
+  const initialRoute = useMemo(() => parseInitialRouteFromHash(), []);
+  const [activeSection, setActiveSection] = useState<Exclude<AppSection, 'roadmap'>>(
+    initialRoute.section,
+  );
 
   // Deep-linking states passed to feature modules
+  const [courseTab, setCourseTab] = useState<'lessons' | 'roadmap' | undefined>(
+    initialRoute.courseTab,
+  );
+  const [courseLessonId, setCourseLessonId] = useState<string | undefined>(undefined);
+  const [roadmapGrammarId, setRoadmapGrammarId] = useState<string | undefined>(undefined);
   const [phraseCategoryId, setPhraseCategoryId] = useState<string | undefined>(undefined);
   const [cinemaMode, setCinemaMode] = useState<'movies' | 'songs' | 'scenes' | undefined>(undefined);
   const [cinemaMediaId, setCinemaMediaId] = useState<string | undefined>(undefined);
   const [cinemaSceneId, setCinemaSceneId] = useState<string | undefined>(undefined);
-  const [phoneticsTab, setPhoneticsTab] = useState<'tones' | 'sandhi' | 'phonemes' | 'quiz' | undefined>(
-    undefined,
-  );
+  const [cinemaLevel, setCinemaLevel] = useState<'all' | 'A1' | 'A2' | 'B1' | undefined>(undefined);
+  const [phoneticsTab, setPhoneticsTab] = useState<
+    'tones' | 'sandhi' | 'phonemes' | 'quiz' | 'pinyin' | undefined
+  >(undefined);
   const [workshopTab, setWorkshopTab] = useState<'syntax' | 'srs' | 'inkpad' | undefined>(undefined);
   const [workshopSceneFilter, setWorkshopSceneFilter] = useState<string | undefined>(undefined);
-  const [roadmapGrammarId, setRoadmapGrammarId] = useState<string | undefined>(undefined);
+  const [workshopTopicFilter, setWorkshopTopicFilter] = useState<
+    VocabTopicTag | 'all' | undefined
+  >(undefined);
+  const [workshopLessonFilter, setWorkshopLessonFilter] = useState<string | undefined>(undefined);
 
   const allVocabIds = useMemo(() => VOCAB_CARDS.map((card) => card.id), []);
   const dueCardCount = progressApi.getDueCardCount(allVocabIds);
 
   useEffect(() => {
     const onHashChange = () => {
-      const next = getInitialSectionFromHash();
+      const next = parseInitialRouteFromHash();
       stopMandarinSpeech();
+      setCourseTab(next.courseTab);
+      setCourseLessonId(undefined);
+      setRoadmapGrammarId(undefined);
       setPhraseCategoryId(undefined);
       setCinemaMode(undefined);
       setCinemaMediaId(undefined);
       setCinemaSceneId(undefined);
+      setCinemaLevel(undefined);
       setPhoneticsTab(undefined);
       setWorkshopTab(undefined);
       setWorkshopSceneFilter(undefined);
-      setRoadmapGrammarId(undefined);
-      setActiveSection(next);
+      setWorkshopTopicFilter(undefined);
+      setWorkshopLessonFilter(undefined);
+      setActiveSection(next.section);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -71,25 +104,39 @@ export function App() {
   const handleNavigate = useCallback((section: AppSection, payload?: NavigationPayload) => {
     stopMandarinSpeech();
 
-    // Explicitly set or clear section deep-link states so plain Navbar clicks never retain stale filters/anchors
-    setPhraseCategoryId(section === 'phrases' ? payload?.phraseCategoryId : undefined);
-    setCinemaMode(section === 'cinema' ? payload?.cinemaMode : undefined);
-    setCinemaMediaId(section === 'cinema' ? payload?.mediaItemId : undefined);
-    setCinemaSceneId(section === 'cinema' ? payload?.sceneId : undefined);
-    setPhoneticsTab(section === 'phonetics' ? payload?.phoneticsTab : undefined);
-    setWorkshopTab(section === 'lab' ? payload?.workshopTab : undefined);
-    setWorkshopSceneFilter(section === 'lab' ? payload?.sceneId : undefined);
-    setRoadmapGrammarId(section === 'roadmap' ? payload?.grammarId : undefined);
+    const targetSection: Exclude<AppSection, 'roadmap'> =
+      section === 'roadmap' ? 'course' : section;
+    const resolvedCourseTab: 'lessons' | 'roadmap' | undefined =
+      section === 'roadmap'
+        ? 'roadmap'
+        : targetSection === 'course'
+          ? (payload?.courseTab ?? 'lessons')
+          : undefined;
 
-    setActiveSection(section);
+    // Explicitly set or clear section deep-link states so plain Navbar clicks never retain stale filters/anchors
+    setCourseTab(resolvedCourseTab);
+    setCourseLessonId(targetSection === 'course' ? payload?.lessonId : undefined);
+    setRoadmapGrammarId(targetSection === 'course' ? payload?.grammarId : undefined);
+    setPhraseCategoryId(targetSection === 'phrases' ? payload?.phraseCategoryId : undefined);
+    setCinemaMode(targetSection === 'cinema' ? payload?.cinemaMode : undefined);
+    setCinemaMediaId(targetSection === 'cinema' ? payload?.mediaItemId : undefined);
+    setCinemaSceneId(targetSection === 'cinema' ? payload?.sceneId : undefined);
+    setCinemaLevel(targetSection === 'cinema' ? payload?.cinemaLevel : undefined);
+    setPhoneticsTab(targetSection === 'phonetics' ? payload?.phoneticsTab : undefined);
+    setWorkshopTab(targetSection === 'lab' ? payload?.workshopTab : undefined);
+    setWorkshopSceneFilter(targetSection === 'lab' ? payload?.sceneId : undefined);
+    setWorkshopTopicFilter(targetSection === 'lab' ? payload?.vocabTopic : undefined);
+    setWorkshopLessonFilter(targetSection === 'lab' ? payload?.lessonId : undefined);
+
+    setActiveSection(targetSection);
 
     if (typeof window !== 'undefined') {
-      const targetHash = `#${section}`;
+      const targetHash = `#${targetSection}`;
       if (window.location.hash !== targetHash) {
         window.history.pushState(null, '', targetHash);
       }
 
-      if (section === 'overview' && payload?.scrollToFramework) {
+      if (targetSection === 'overview' && payload?.scrollToFramework) {
         window.setTimeout(() => {
           const el = document.getElementById('academic-framework');
           if (el) {
@@ -110,6 +157,7 @@ export function App() {
         authApi={authApi}
         progressApi={progressApi}
         dueCardCount={dueCardCount}
+        totalLessons={GUIDED_LESSONS.length}
         totalPhrases={BASIC_PHRASES.length}
         totalMedia={CINEMA_MEDIA_ITEMS.length}
         totalScenes={DIALOGUE_SCENES.length}
@@ -129,6 +177,25 @@ export function App() {
 
       <main className="flex-1">
         <AnimatePresence mode="wait">
+          {activeSection === 'course' && (
+            <motion.div
+              key="section-course"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+              className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12"
+            >
+              <GuidedCourseStudio
+                progressApi={progressApi}
+                initialLessonId={courseLessonId}
+                initialTab={courseTab}
+                initialGrammarId={roadmapGrammarId}
+                onNavigate={handleNavigate}
+              />
+            </motion.div>
+          )}
+
           {activeSection === 'overview' && (
             <motion.div
               key="section-overview"
@@ -190,24 +257,8 @@ export function App() {
                 initialMode={cinemaMode}
                 initialMediaId={cinemaMediaId}
                 initialSceneId={cinemaSceneId}
+                initialLevelFilter={cinemaLevel}
                 onNavigate={handleNavigate}
-              />
-            </motion.div>
-          )}
-
-          {activeSection === 'roadmap' && (
-            <motion.div
-              key="section-roadmap"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25, ease: 'easeOut' }}
-              className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12"
-            >
-              <RoadmapView
-                onNavigate={handleNavigate}
-                progressApi={progressApi}
-                initialGrammarId={roadmapGrammarId}
               />
             </motion.div>
           )}
@@ -225,6 +276,8 @@ export function App() {
                 progressApi={progressApi}
                 initialTab={workshopTab}
                 initialSceneFilter={workshopSceneFilter}
+                initialTopicFilter={workshopTopicFilter}
+                initialLessonFilter={workshopLessonFilter}
                 onNavigate={handleNavigate}
               />
             </motion.div>
@@ -243,12 +296,20 @@ export function App() {
                   语影学堂 · Yǔyǐng Academy
                 </h2>
                 <p className="text-xs text-paper-400">
-                  Tiếng Phổ Thông giao tiếp chuẩn học thuật cho người Việt
+                  Khóa học tiếng Phổ Thông A0–A1 &amp; giao tiếp chuẩn học thuật cho người Việt
                 </p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-paper-300">
+              <button
+                type="button"
+                onClick={() => handleNavigate('course', { courseTab: 'lessons' })}
+                className="inline-flex items-center gap-1.5 hover:text-lantern-300 transition"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-paper-500" />
+                Khóa học A0–A1
+              </button>
               <button
                 type="button"
                 onClick={() => handleNavigate('overview')}
@@ -271,7 +332,7 @@ export function App() {
                 className="inline-flex items-center gap-1.5 hover:text-lantern-300 transition"
               >
                 <Waves className="h-3.5 w-3.5 text-paper-500" />
-                Ngữ âm
+                Ngữ âm &amp; Pinyin
               </button>
               <button
                 type="button"
@@ -280,14 +341,6 @@ export function App() {
               >
                 <Film className="h-3.5 w-3.5 text-paper-500" />
                 Phim &amp; Nhạc
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavigate('roadmap')}
-                className="inline-flex items-center gap-1.5 hover:text-lantern-300 transition"
-              >
-                <BookOpen className="h-3.5 w-3.5 text-paper-500" />
-                Lộ trình
               </button>
               <button
                 type="button"
@@ -301,7 +354,7 @@ export function App() {
           </div>
 
           <div className="pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-paper-500">
-            <p>HSK 3.0 (Bậc 1–4) · CEFR A1–B2 · Đối chiếu Việt–Trung · Chao F0 &amp; SM-2 SRS</p>
+            <p>HSK 3.0 · HSKK Sơ cấp · CEFR A0–B2 · Đối chiếu Việt–Trung · Chao F0 &amp; SM-2 SRS</p>
             <p className="font-mono">普通话 · 声韵 · 语影</p>
           </div>
         </div>

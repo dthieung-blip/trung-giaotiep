@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   Ear,
+  Grid3X3,
   Mic,
   Play,
   RotateCcw,
@@ -21,6 +22,7 @@ import type {
   AppSection,
   NavigationPayload,
   PhonemeItem,
+  PinyinChartItem,
   ToneInfo,
   ToneNumber,
   ToneQuizItem,
@@ -35,6 +37,7 @@ import {
 } from '../../utils/audioEngine';
 import {
   PHONEME_LIST as PHONEME_ITEMS,
+  PINYIN_CHART_DATA,
   TONE_LIST as TONES,
   TONE_QUIZ_ITEMS,
   TONE_SANDHI_RULES,
@@ -42,7 +45,7 @@ import {
 import { CinemaFrameOrnament } from '../CinemaArt';
 import { PronunciationRecorder, PronunciationScoreBadge } from './PronunciationRecorder';
 
-export type PhoneticsSubTab = 'tones' | 'sandhi' | 'phonemes' | 'quiz';
+export type PhoneticsSubTab = 'tones' | 'sandhi' | 'phonemes' | 'quiz' | 'pinyin';
 
 export interface TonePhoneticsLabProps {
   progressApi: UseProgressReturn;
@@ -384,6 +387,13 @@ export const TonePhoneticsLab: React.FC<TonePhoneticsLabProps> = ({
   const [showToneRecorder, setShowToneRecorder] = useState(false);
   const [phonemeRecordSide, setPhonemeRecordSide] = useState<'a' | 'b' | null>(null);
 
+  /* --- Sub-tab 5: Interactive Pinyin Chart (21 Initials + 35 Finals) --- */
+  const [pinyinKindFilter, setPinyinKindFilter] = useState<'all' | 'initial' | 'final'>('all');
+  const [selectedPinyinId, setSelectedPinyinId] = useState<string>(
+    PINYIN_CHART_DATA[0]?.id ?? '',
+  );
+  const [showPinyinRecorder, setShowPinyinRecorder] = useState(false);
+
   /* --- Sub-tab 1: 4+1 Tones & Chao Pitch Canvas state --- */
   const [selectedToneNumber, setSelectedToneNumber] = useState<ToneNumber>(1);
   const [slowSpeech, setSlowSpeech] = useState(false);
@@ -587,6 +597,43 @@ export const TonePhoneticsLab: React.FC<TonePhoneticsLabProps> = ({
   const masteredCount = progressApi.progress.masteredPhonemes.length;
   const totalPhonemes = PHONEME_ITEMS.length;
 
+  const pinyinInitialCount = useMemo(
+    () => PINYIN_CHART_DATA.filter((item) => item.kind === 'initial').length,
+    [],
+  );
+  const pinyinFinalCount = useMemo(
+    () => PINYIN_CHART_DATA.filter((item) => item.kind === 'final').length,
+    [],
+  );
+
+  const groupedPinyinChart = useMemo(() => {
+    const items =
+      pinyinKindFilter === 'all'
+        ? PINYIN_CHART_DATA
+        : PINYIN_CHART_DATA.filter((item) => item.kind === pinyinKindFilter);
+
+    const groups: { groupVi: string; kind: 'initial' | 'final'; items: PinyinChartItem[] }[] = [];
+    const indexByKey = new Map<string, number>();
+
+    for (const item of items) {
+      const key = `${item.kind}::${item.groupVi}`;
+      const existingIdx = indexByKey.get(key);
+      if (existingIdx !== undefined) {
+        groups[existingIdx].items.push(item);
+      } else {
+        indexByKey.set(key, groups.length);
+        groups.push({ groupVi: item.groupVi, kind: item.kind, items: [item] });
+      }
+    }
+    return groups;
+  }, [pinyinKindFilter]);
+
+  const selectedPinyinItem: PinyinChartItem | undefined = useMemo(
+    () =>
+      PINYIN_CHART_DATA.find((item) => item.id === selectedPinyinId) ?? PINYIN_CHART_DATA[0],
+    [selectedPinyinId],
+  );
+
   return (
     <section className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 lg:px-8">
       {/* Compact Header */}
@@ -621,12 +668,13 @@ export const TonePhoneticsLab: React.FC<TonePhoneticsLabProps> = ({
       <div
         role="tablist"
         aria-label="Phân khu ngữ âm"
-        className="mb-8 grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+        className="mb-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5"
       >
         {[
           { id: 'tones' as const, label: '4+1 Thanh Điệu', icon: Activity },
           { id: 'sandhi' as const, label: 'Máy Biến Điệu', icon: Waves },
           { id: 'phonemes' as const, label: 'Ma Trận Cấu Âm', icon: AudioWaveform },
+          { id: 'pinyin' as const, label: 'Bảng Pinyin', icon: Grid3X3 },
           { id: 'quiz' as const, label: 'Thử Thách Nghe', icon: Ear },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -1803,6 +1851,218 @@ export const TonePhoneticsLab: React.FC<TonePhoneticsLabProps> = ({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* ====================================================================
+       * SUB-TAB 5: INTERACTIVE PINYIN CHART (21 INITIALS + 35 FINALS)
+       * ==================================================================== */}
+      {activeTab === 'pinyin' && selectedPinyinItem && (
+        <div className="space-y-6 animate-fade-in-up">
+          {/* Top Filter Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { id: 'all' as const, label: `Tất cả (${PINYIN_CHART_DATA.length})` },
+                  { id: 'initial' as const, label: `Thanh mẫu (${pinyinInitialCount})` },
+                  { id: 'final' as const, label: `Vận mẫu (${pinyinFinalCount})` },
+                ] as const
+              ).map((flt) => (
+                <button
+                  key={flt.id}
+                  type="button"
+                  onClick={() => setPinyinKindFilter(flt.id)}
+                  className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all ${
+                    pinyinKindFilter === flt.id
+                      ? 'border-lantern-400/65 bg-lantern-400/15 text-lantern-300'
+                      : 'border-paper-200/10 bg-ink-850 text-paper-300 hover:border-paper-200/25'
+                  }`}
+                >
+                  {flt.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-paper-400">
+              Chạm từng ô âm để nghe phát âm chuẩn &amp; kiểm tra IPA
+            </span>
+          </div>
+
+          {/* Selected Pinyin Audio & Articulatory Spotlight Card */}
+          <div className="cinema-frame relative overflow-hidden rounded-2xl px-5 pb-5 pt-11 sm:px-6 sm:pt-12">
+            <CinemaFrameOrnament
+              accent={selectedPinyinItem.kind === 'initial' ? 'gold' : 'jade'}
+              labelLeft={
+                selectedPinyinItem.kind === 'initial' ? 'THANH MẪU · 声母' : 'VẬN MẪU · 韵母'
+              }
+              labelRight={selectedPinyinItem.groupVi.toUpperCase()}
+            />
+
+            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex h-16 min-w-[68px] items-center justify-center rounded-2xl border border-lantern-400/50 bg-lantern-400/12 px-3 font-mono text-3xl font-bold text-paper-50">
+                  {selectedPinyinItem.symbol}
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-baseline gap-2.5">
+                    <span className="rounded-md border border-lantern-400/35 bg-ink-900 px-2.5 py-0.5 font-mono text-sm font-semibold text-lantern-300">
+                      {selectedPinyinItem.ipa}
+                    </span>
+                    <span className="font-hanzi text-2xl font-bold text-paper-50">
+                      {selectedPinyinItem.sampleHanzi}
+                    </span>
+                    <span className="font-mono text-sm text-jade-300">
+                      {selectedPinyinItem.samplePinyin}
+                    </span>
+                    <PronunciationScoreBadge
+                      score={progressApi.progress.pronunciationScores[selectedPinyinItem.id]}
+                    />
+                  </div>
+                  <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-paper-200 sm:text-sm">
+                    {selectedPinyinItem.cueVi}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSpeakSample(
+                      selectedPinyinItem.sampleHanzi,
+                      `pinyin-spot-${selectedPinyinItem.id}`,
+                      0.85,
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-vermilion-500 px-4 py-2 text-xs font-semibold text-paper-50 shadow-vermilion hover:bg-vermilion-400"
+                >
+                  <Volume2
+                    className={`h-4 w-4 ${
+                      speakingTag === `pinyin-spot-${selectedPinyinItem.id}` ? 'animate-pulse' : ''
+                    }`}
+                  />
+                  <span>Nghe ({selectedPinyinItem.sampleHanzi})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSpeakSample(
+                      selectedPinyinItem.sampleHanzi,
+                      `pinyin-slow-${selectedPinyinItem.id}`,
+                      0.7,
+                    )
+                  }
+                  className="rounded-xl border border-paper-200/15 bg-ink-900 px-3 py-2 text-xs font-semibold text-paper-200 hover:border-paper-200/35"
+                >
+                  0.75x
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPinyinRecorder((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all ${
+                    showPinyinRecorder
+                      ? 'border-jade-400 bg-jade-400/20 text-jade-300'
+                      : 'border-paper-200/15 bg-ink-900 text-paper-200 hover:border-lantern-400/50 hover:text-lantern-300'
+                  }`}
+                >
+                  <Mic className="h-3.5 w-3.5" />
+                  <span>Thử đọc &amp; Chấm %</span>
+                </button>
+              </div>
+            </div>
+
+            {showPinyinRecorder && (
+              <PronunciationRecorder
+                compact
+                className="mt-4"
+                target={{
+                  id: selectedPinyinItem.id,
+                  hanzi: selectedPinyinItem.sampleHanzi,
+                  pinyin: selectedPinyinItem.samplePinyin,
+                  vietnamese: `${selectedPinyinItem.symbol} (${selectedPinyinItem.ipa}) — ${selectedPinyinItem.groupVi}`,
+                }}
+                progressApi={progressApi}
+                onClose={() => setShowPinyinRecorder(false)}
+              />
+            )}
+          </div>
+
+          {/* Grouped Interactive Pinyin Tiles */}
+          <div className="space-y-4">
+            {groupedPinyinChart.map((group) => (
+              <div
+                key={`${group.kind}-${group.groupVi}`}
+                className="surface-lacquer rounded-2xl p-4 sm:p-5"
+              >
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                        group.kind === 'initial'
+                          ? 'bg-lantern-400/15 text-lantern-300'
+                          : 'bg-jade-400/15 text-jade-300'
+                      }`}
+                    >
+                      {group.kind === 'initial' ? 'Thanh mẫu' : 'Vận mẫu'}
+                    </span>
+                    <h3 className="text-sm font-semibold text-paper-100">{group.groupVi}</h3>
+                  </div>
+                  <span className="font-mono text-[11px] text-paper-400">
+                    {group.items.length} âm
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-7">
+                  {group.items.map((item) => {
+                    const isSelected = item.id === selectedPinyinItem.id;
+                    const isPlaying = speakingTag === `pinyin-tile-${item.id}`;
+                    const best = progressApi.progress.pronunciationScores[item.id];
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedPinyinId(item.id);
+                          handleSpeakSample(item.sampleHanzi, `pinyin-tile-${item.id}`, 0.85);
+                        }}
+                        className={`group flex flex-col items-center justify-between rounded-xl border px-2.5 py-2.5 text-center transition-all active:scale-[0.97] ${
+                          isSelected
+                            ? 'border-lantern-400 bg-lantern-400/18 shadow-lantern'
+                            : 'border-paper-200/10 bg-ink-900/75 hover:border-lantern-400/45 hover:bg-ink-800/90'
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between">
+                          <span className="font-mono text-[10px] text-paper-400">
+                            {item.sampleHanzi}
+                          </span>
+                          {typeof best === 'number' ? (
+                            <span className="font-mono text-[9px] font-semibold text-jade-300">
+                              {best}%
+                            </span>
+                          ) : (
+                            <Volume2
+                              className={`h-3 w-3 ${
+                                isPlaying
+                                  ? 'animate-pulse text-lantern-300'
+                                  : 'text-paper-500 opacity-60 group-hover:opacity-100'
+                              }`}
+                            />
+                          )}
+                        </div>
+                        <span className="mt-1 font-mono text-lg font-bold text-paper-50">
+                          {item.symbol}
+                        </span>
+                        <span className="mt-0.5 font-mono text-[10px] text-lantern-300/90">
+                          {item.ipa}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </section>

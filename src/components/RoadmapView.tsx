@@ -5,6 +5,7 @@ import {
   ArrowRight,
   AudioLines,
   BookMarked,
+  BookOpen,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -33,7 +34,24 @@ export interface RoadmapViewProps {
   onNavigate: (section: AppSection, payload?: NavigationPayload) => void;
   progressApi: UseProgressReturn;
   initialGrammarId?: string;
+  /** Set true when rendered inside GuidedCourseStudio's second tab to avoid redundant page padding */
+  embedded?: boolean;
 }
+
+/** Direct deep-link mapping from roadmap modules to V4 Guided Course lessons */
+const MODULE_GUIDED_LESSON_MAP: Record<string, { lessonId: string; code: string }> = {
+  'mod-1-1': { lessonId: 'lesson-0-1', code: '0.1' },
+  'mod-1-2': { lessonId: 'lesson-0-3', code: '0.3' },
+  'mod-1-3': { lessonId: 'lesson-1-1', code: '1.1' },
+  'mod-2-1': { lessonId: 'lesson-1-3', code: '1.3' },
+  'mod-2-2': { lessonId: 'lesson-1-4', code: '1.4' },
+  'mod-3-1': { lessonId: 'lesson-1-5', code: '1.5' },
+};
+
+const STAGE_GUIDED_ENTRY: Partial<Record<CurriculumStage['stageNumber'], { lessonId: string; label: string }>> = {
+  1: { lessonId: 'lesson-0-1', label: 'Vào Khóa A0–A1 (Bài 0.1)' },
+  2: { lessonId: 'lesson-1-3', label: 'Học Bài 1.3 (Ẩm thực & Gọi món)' },
+};
 
 const STAGE_ACCENTS: Record<
   CurriculumStage['accentColor'],
@@ -79,8 +97,11 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   onNavigate,
   progressApi,
   initialGrammarId,
+  embedded = false,
 }) => {
   const { progress, levelInfo } = progressApi;
+  const completedLessons = progress.completedLessons ?? [];
+
   const [selectedStageId, setSelectedStageId] = useState<string>(CURRICULUM_STAGES[0]?.id ?? 'stage-1');
   const [expandedModuleId, setExpandedModuleId] = useState<string | null>(null);
   const [showStageCanDo, setShowStageCanDo] = useState(false);
@@ -113,6 +134,9 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   };
 
   const isModuleCompleted = (mod: LessonModule, stageNumber: number): boolean => {
+    const linkedLesson = MODULE_GUIDED_LESSON_MAP[mod.id];
+    if (linkedLesson && completedLessons.includes(linkedLesson.lessonId)) return true;
+
     if (mod.id === 'mod-1-1') return progress.toneQuizBestScore >= 60;
     if (mod.id === 'mod-1-2') return progress.masteredPhonemes.length >= 4;
     if (mod.linkedSceneId) return progress.completedScenes.includes(mod.linkedSceneId);
@@ -169,6 +193,16 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
     onNavigate('lab', { workshopTab: 'srs' });
   };
 
+  const handleStagePrimaryAction = () => {
+    const guidedEntry = STAGE_GUIDED_ENTRY[activeStage.stageNumber];
+    if (guidedEntry) {
+      onNavigate('course', { courseTab: 'lessons', lessonId: guidedEntry.lessonId });
+      return;
+    }
+    const firstMod = activeStage.modules[0];
+    if (firstMod) handlePracticeModule(firstMod);
+  };
+
   const getPracticeActionMeta = (mod: LessonModule): { label: string; icon: React.ReactNode } => {
     if (mod.id === 'mod-1-1') return { label: 'Luyện Thanh điệu', icon: <AudioLines className="h-3.5 w-3.5" /> };
     if (mod.id === 'mod-1-2') return { label: 'Luyện Phụ âm', icon: <AudioLines className="h-3.5 w-3.5" /> };
@@ -185,20 +219,27 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   }, [grammarFilter]);
 
   const accent = STAGE_ACCENTS[activeStage.accentColor];
+  const stageGuidedEntry = STAGE_GUIDED_ENTRY[activeStage.stageNumber];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+    <div
+      className={
+        embedded
+          ? 'py-2'
+          : 'mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10'
+      }
+    >
       {/* Compact Header */}
-      <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-lantern-300">
             CEFR A1–B2 · Tân HSK 3.0
           </p>
-          <h1 className="mt-2 font-display text-3xl font-semibold text-paper-100 sm:text-4xl">
-            Lộ Trình <span className="text-gradient-gold">4 Giai Đoạn</span>
-          </h1>
-          <p className="mt-2 text-sm text-paper-300">
-            Chọn giai đoạn phù hợp để học theo trình tự, hoặc nhảy thẳng vào phòng thực hành.
+          <h2 className="mt-1.5 font-display text-2xl font-semibold text-paper-100 sm:text-3xl">
+            Lộ Trình <span className="text-gradient-gold">4 Giai Đoạn</span> &amp; Ngữ Pháp Cốt Lõi
+          </h2>
+          <p className="mt-1.5 text-sm text-paper-300">
+            Bức tranh toàn cảnh A0–B2 — chạm trực tiếp để vào bài học dẫn dắt hoặc phòng luyện tập tương ứng.
           </p>
         </div>
 
@@ -207,19 +248,19 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
           <span className="font-semibold text-paper-100">{levelInfo.titleVi}</span>
           <span className="text-paper-500">·</span>
           <span className="font-mono">
+            <strong className="text-vermilion-400">{completedLessons.length}</strong>/10 bài
+          </span>
+          <span className="font-mono">
             <strong className="text-lantern-300">{progress.completedScenes.length}</strong>/5 màn
           </span>
           <span className="font-mono">
             <strong className="text-jade-300">{progress.masteredPhonemes.length}</strong>/18 âm
           </span>
-          <span className="font-mono">
-            <strong className="text-vermilion-400">{progress.completedSyntaxIds.length}</strong>/12 câu
-          </span>
         </div>
       </div>
 
       {/* 4-Stage Clean Selector */}
-      <div className="mt-9 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-7 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         {CURRICULUM_STAGES.map((stage) => {
           const stAccent = STAGE_ACCENTS[stage.accentColor];
           const isSelected = stage.id === activeStage.id;
@@ -246,10 +287,12 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                   </span>
                 </div>
 
-                <h2 className="mt-3.5 font-display text-lg font-semibold text-paper-100">
+                <h3 className="mt-3.5 font-display text-lg font-semibold text-paper-100">
                   {stage.titleVi}
-                </h2>
-                <p className="mt-1 line-clamp-1 text-xs text-paper-400">{stage.hskLevel} · ~{stage.estimatedHours} giờ</p>
+                </h3>
+                <p className="mt-1 line-clamp-1 text-xs text-paper-400">
+                  {stage.hskLevel} · ~{stage.estimatedHours} giờ
+                </p>
               </div>
 
               <div className="mt-4">
@@ -306,14 +349,13 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 
               <button
                 type="button"
-                onClick={() => {
-                  const firstMod = activeStage.modules[0];
-                  if (firstMod) handlePracticeModule(firstMod);
-                }}
+                onClick={handleStagePrimaryAction}
                 className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-vermilion-500 to-vermilion-600 px-5 py-3 text-sm font-semibold text-paper-50 shadow-vermilion transition-transform hover:-translate-y-0.5"
               >
                 <Play className="h-4 w-4 fill-current" />
-                <span>Bắt đầu Giai đoạn {activeStage.stageNumber}</span>
+                <span>
+                  {stageGuidedEntry ? stageGuidedEntry.label : `Bắt đầu Giai đoạn ${activeStage.stageNumber}`}
+                </span>
               </button>
             </div>
           </SceneBackdrop>
@@ -325,6 +367,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                 const done = isModuleCompleted(mod, activeStage.stageNumber);
                 const isExpanded = expandedModuleId === mod.id;
                 const linkedScene = mod.linkedSceneId ? sceneMap.get(mod.linkedSceneId) : undefined;
+                const linkedGuided = MODULE_GUIDED_LESSON_MAP[mod.id];
                 const actionMeta = getPracticeActionMeta(mod);
 
                 return (
@@ -356,7 +399,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                         </h4>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2.5">
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setExpandedModuleId(isExpanded ? null : mod.id)}
@@ -367,6 +410,22 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                             className={`h-3.5 w-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
                           />
                         </button>
+
+                        {linkedGuided && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onNavigate('course', {
+                                courseTab: 'lessons',
+                                lessonId: linkedGuided.lessonId,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-vermilion-500/45 bg-vermilion-500/15 px-3.5 py-2 text-xs font-semibold text-vermilion-300 transition-all hover:bg-vermilion-500 hover:text-paper-50"
+                          >
+                            <BookOpen className="h-3.5 w-3.5" />
+                            <span>Học Bài {linkedGuided.code}</span>
+                          </button>
+                        )}
 
                         <button
                           type="button"
@@ -539,7 +598,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
       <InkWashDivider
         labelZh="核心句法"
         labelVi="8 Công Thức Cú Pháp Cốt Lõi"
-        className="my-14"
+        className="my-12"
       />
 
       {/* Part 2: Streamlined Core Grammar Cards (Formula + 1 Audio Example by default; expand trap on click) */}

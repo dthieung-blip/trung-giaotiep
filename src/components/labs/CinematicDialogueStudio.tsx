@@ -58,12 +58,14 @@ import {
 import { PronunciationRecorder, PronunciationScoreBadge } from './PronunciationRecorder';
 
 export type CinemaStudioMode = 'movies' | 'songs' | 'scenes';
+export type CinemaLevelFilter = 'all' | 'A1' | 'A2' | 'B1';
 
 export interface CinematicDialogueStudioProps {
   progressApi: UseProgressReturn;
   initialSceneId?: string;
   initialMode?: CinemaStudioMode;
   initialMediaId?: string;
+  initialLevelFilter?: CinemaLevelFilter;
   onNavigate?: (section: AppSection, payload?: NavigationPayload) => void;
 }
 
@@ -176,6 +178,7 @@ export const CinematicDialogueStudio: React.FC<CinematicDialogueStudioProps> = (
   initialSceneId,
   initialMode,
   initialMediaId,
+  initialLevelFilter = 'all',
   onNavigate,
 }) => {
   const movieItems = useMemo(
@@ -198,6 +201,7 @@ export const CinematicDialogueStudio: React.FC<CinematicDialogueStudioProps> = (
   };
 
   const [activeMode, setActiveMode] = useState<CinemaStudioMode>(resolveInitialMode);
+  const [levelFilter, setLevelFilter] = useState<CinemaLevelFilter>(initialLevelFilter);
 
   /* ========================================================================
    * SHARED MEDIA PLAYBACK & AUDIO STATE
@@ -336,6 +340,10 @@ export const CinematicDialogueStudio: React.FC<CinematicDialogueStudioProps> = (
   }, [initialMode, stopAllPlayback]);
 
   useEffect(() => {
+    setLevelFilter(initialLevelFilter);
+  }, [initialLevelFilter]);
+
+  useEffect(() => {
     if (!initialMediaId) return;
     const found = CINEMA_MEDIA_ITEMS.find((m) => m.id === initialMediaId);
     if (!found) return;
@@ -385,10 +393,23 @@ export const CinematicDialogueStudio: React.FC<CinematicDialogueStudioProps> = (
   const currentMediaList: CinemaMediaItem[] =
     activeMode === 'songs' ? songItems : movieItems;
 
+  const filteredMediaList: CinemaMediaItem[] = useMemo(() => {
+    if (levelFilter === 'all') return currentMediaList;
+    return currentMediaList.filter((m) => m.level === levelFilter);
+  }, [currentMediaList, levelFilter]);
+
+  const recommendedLevels = useMemo(() => {
+    const done = progressApi.progress.completedLessons.length;
+    if (done >= 9) return new Set(['A2', 'B1']);
+    if (done >= 5) return new Set(['A1', 'A2']);
+    return new Set(['A1']);
+  }, [progressApi.progress.completedLessons.length]);
+
   const activeMedia: CinemaMediaItem | undefined = useMemo(() => {
     const targetId = activeMode === 'songs' ? activeSongId : activeMovieId;
-    return currentMediaList.find((m) => m.id === targetId) ?? currentMediaList[0];
-  }, [activeMode, activeMovieId, activeSongId, currentMediaList]);
+    const pool = filteredMediaList.length > 0 ? filteredMediaList : currentMediaList;
+    return pool.find((m) => m.id === targetId) ?? pool[0];
+  }, [activeMode, activeMovieId, activeSongId, filteredMediaList, currentMediaList]);
 
   const activeScene: DialogueScene | undefined = useMemo(
     () => DIALOGUE_SCENES.find((s) => s.id === activeSceneId) ?? DIALOGUE_SCENES[0],
@@ -761,12 +782,13 @@ export const CinematicDialogueStudio: React.FC<CinematicDialogueStudioProps> = (
     return { answered, correct, total: activeMedia.lines.length };
   }, [activeMedia, clozeAnswers]);
 
+  const visibleMediaPool = filteredMediaList.length > 0 ? filteredMediaList : currentMediaList;
   const currentMediaIndex = activeMedia
-    ? currentMediaList.findIndex((m) => m.id === activeMedia.id)
+    ? visibleMediaPool.findIndex((m) => m.id === activeMedia.id)
     : -1;
   const nextMediaItem =
-    currentMediaIndex >= 0 && currentMediaIndex + 1 < currentMediaList.length
-      ? currentMediaList[currentMediaIndex + 1]
+    currentMediaIndex >= 0 && currentMediaIndex + 1 < visibleMediaPool.length
+      ? visibleMediaPool[currentMediaIndex + 1]
       : null;
 
   const currentChoice = activeTurn ? selectedChoicesByTurn[activeTurn.id] : undefined;
@@ -881,12 +903,63 @@ export const CinematicDialogueStudio: React.FC<CinematicDialogueStudioProps> = (
        * MODE A & B: THOẠI PHIM KINH ĐIỂN & LỜI BÀI HÁT NỔI TIẾNG
        * ==================================================================== */}
       {(activeMode === 'movies' || activeMode === 'songs') && activeMedia && (
-        <div className="space-y-7 animate-fade-in-up">
+        <div className="space-y-6 animate-fade-in-up">
+          {/* Level Filter Strip (Tất cả / A1 / A2 / B1) */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { id: 'all' as const, label: `Tất cả (${currentMediaList.length})` },
+                  {
+                    id: 'A1' as const,
+                    label: `A1 · Nhập môn (${currentMediaList.filter((m) => m.level === 'A1').length})`,
+                  },
+                  {
+                    id: 'A2' as const,
+                    label: `A2 · Đời thường (${currentMediaList.filter((m) => m.level === 'A2').length})`,
+                  },
+                  {
+                    id: 'B1' as const,
+                    label: `B1 · Kinh điển (${currentMediaList.filter((m) => m.level === 'B1').length})`,
+                  },
+                ] as const
+              ).map((flt) => (
+                <button
+                  key={flt.id}
+                  type="button"
+                  onClick={() => {
+                    stopAllPlayback();
+                    setActiveMediaRecorderLineId(null);
+                    setLevelFilter(flt.id);
+                  }}
+                  className={`rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                    levelFilter === flt.id
+                      ? 'border-lantern-400/65 bg-lantern-400/15 text-lantern-300'
+                      : 'border-paper-200/10 bg-ink-850/80 text-paper-300 hover:border-paper-200/25'
+                  }`}
+                >
+                  {flt.label}
+                </button>
+              ))}
+            </div>
+
+            <span className="inline-flex items-center gap-1.5 text-xs text-paper-400">
+              <Sparkles className="h-3.5 w-3.5 text-jade-300" />
+              <span>
+                Đề xuất hiện tại:{' '}
+                <strong className="font-mono text-jade-300">
+                  {Array.from(recommendedLevels).join(' / ')}
+                </strong>
+              </span>
+            </span>
+          </div>
+
           {/* Media Item Filmstrip Selector */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {currentMediaList.map((item) => {
+            {(filteredMediaList.length > 0 ? filteredMediaList : currentMediaList).map((item) => {
               const isSelected = item.id === activeMedia.id;
               const isDone = completedMediaSet.has(item.id);
+              const isRecommended = recommendedLevels.has(item.level);
               return (
                 <button
                   key={item.id}
@@ -906,10 +979,17 @@ export const CinematicDialogueStudio: React.FC<CinematicDialogueStudioProps> = (
                     scrim
                     className="flex h-full min-h-[118px] flex-col justify-between p-4"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-semibold text-lantern-300 backdrop-blur-sm">
-                        {item.hskTag} · {item.level}
-                      </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-semibold text-lantern-300 backdrop-blur-sm">
+                          {item.level} · {item.hskTag}
+                        </span>
+                        {isRecommended && !isDone && (
+                          <span className="rounded bg-jade-500/25 px-2 py-0.5 text-[10px] font-semibold text-jade-300 backdrop-blur-sm">
+                            Phù hợp trình độ bạn
+                          </span>
+                        )}
+                      </div>
                       {isDone && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-jade-500/25 px-2 py-0.5 text-[10px] font-semibold text-jade-300 backdrop-blur-sm">
                           <CheckCircle2 className="h-3 w-3" />

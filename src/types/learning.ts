@@ -3,17 +3,24 @@
  * 语影学堂 (Yǔyǐng Academy — Hán Ngữ Điện Ảnh)
  */
 
-export type AppSection = 'overview' | 'phrases' | 'phonetics' | 'cinema' | 'roadmap' | 'lab';
+export type AppSection = 'course' | 'overview' | 'phrases' | 'phonetics' | 'cinema' | 'lab' | 'roadmap';
+
+export type PinyinDisplayMode = 'full' | 'hover' | 'hidden';
+export type VocabTopicTag = 'greeting' | 'dining' | 'travel' | 'shopping' | 'social' | 'lifestyle' | 'core';
 
 export interface NavigationPayload {
   sceneId?: string;
-  phoneticsTab?: 'tones' | 'sandhi' | 'phonemes' | 'quiz';
+  phoneticsTab?: 'tones' | 'sandhi' | 'phonemes' | 'quiz' | 'pinyin';
   workshopTab?: 'syntax' | 'srs' | 'inkpad';
   grammarId?: string;
   scrollToFramework?: boolean;
   phraseCategoryId?: string;
   cinemaMode?: 'movies' | 'songs' | 'scenes';
   mediaItemId?: string;
+  lessonId?: string;
+  courseTab?: 'lessons' | 'roadmap';
+  cinemaLevel?: 'all' | 'A1' | 'A2' | 'B1';
+  vocabTopic?: VocabTopicTag | 'all';
 }
 
 export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2';
@@ -191,6 +198,17 @@ export interface ToneQuizItem {
   explanationVi: string;
 }
 
+export interface PinyinChartItem {
+  id: string;
+  symbol: string;
+  kind: 'initial' | 'final';
+  groupVi: string;
+  ipa: string;
+  sampleHanzi: string;
+  samplePinyin: string;
+  cueVi: string;
+}
+
 /* ============================================================================
  * 3. CINEMATIC INTERACTIVE DIALOGUE SCENES (src/data/dialogues.ts)
  * ========================================================================== */
@@ -280,6 +298,8 @@ export interface VocabCard {
   partOfSpeech: string;
   hskLevel: HskLevel;
   sceneId: string;
+  topicTag?: VocabTopicTag;
+  lessonId?: string;
   radicals: RadicalPart[];
   etymologyNote: string;
   exampleZh: string;
@@ -461,7 +481,65 @@ export interface SavedAccountSummary {
 }
 
 /* ============================================================================
- * 9. LEARNER PROGRESS & SM-2-LITE SRS (src/hooks/useProgress.ts)
+ * 9. GUIDED COURSE LESSONS A0–A1 (src/data/lessons.ts)
+ * ========================================================================== */
+
+export type GuidedLessonStageId = 'stage-0' | 'stage-1';
+
+export interface HskkMiniPrompt {
+  taskType: 'repeat' | 'qa' | 'mini-speech';
+  instructionVi: string;
+  promptZh: string;
+  promptPinyin: string;
+  promptVi: string;
+  sampleAnswerZh: string;
+  sampleAnswerPinyin: string;
+  sampleAnswerVi: string;
+  toneNumbers: string;
+}
+
+export interface GuidedLesson {
+  id: string;
+  code: string;
+  stageId: GuidedLessonStageId;
+  order: number;
+  level: 'A0' | 'A1';
+  hskTag: string;
+  titleVi: string;
+  titleZh: string;
+  pinyinTitle: string;
+  durationMin: number;
+  objectiveVi: string;
+  step1Phonetics: {
+    titleVi: string;
+    focusTipVi: string;
+    toneIds?: ToneNumber[];
+    sandhiRuleIds?: string[];
+    phonemeIds?: string[];
+    quizIds?: string[];
+  };
+  step2Core: {
+    titleVi: string;
+    phraseIds: string[];
+    vocabIds: string[];
+    grammarTipVi: string;
+    formulaZh?: string;
+  };
+  step3Practice: {
+    titleVi: string;
+    syntaxIds: string[];
+    quizIds?: string[];
+  };
+  step4Output: {
+    titleVi: string;
+    sceneId?: string;
+    mediaId?: string;
+    hskkPrompt: HskkMiniPrompt;
+  };
+}
+
+/* ============================================================================
+ * 10. LEARNER PROGRESS & SM-2-LITE SRS (src/hooks/useProgress.ts)
  * ========================================================================== */
 
 export type SrsRating = 'again' | 'good' | 'easy';
@@ -482,6 +560,9 @@ export interface LearnerProgress {
   masteredPhonemes: string[];
   masteredPhrases: string[];
   completedMediaIds: string[];
+  completedLessons: string[];
+  lessonStepProgress: Record<string, number[]>;
+  pinyinMode: PinyinDisplayMode;
   pronunciationScores: Record<string, number>;
   srsCards: Record<string, SrsCardState>;
   completedSyntaxIds: string[];

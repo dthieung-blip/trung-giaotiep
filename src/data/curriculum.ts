@@ -214,18 +214,18 @@ export const CURRICULUM_STAGES: CurriculumStage[] = [
   {
     id: 'stage-3',
     stageNumber: 3,
-    titleVi: 'Sắc Thái Ngữ Dụng & Xã Giao',
+    titleVi: 'Nghệ Thuật, Tài Chính & Xã Giao Sâu',
     titleZh: '人情世故',
-    subtitleVi: 'Mặc cả khéo, so sánh 比, kể kinh nghiệm 过 và giữ thể diện',
+    subtitleVi: 'Giao lưu văn hóa, nghệ thuật, tài chính–tự do, mặc cả tinh tế và giữ thể diện',
     cefrLevel: 'B1',
     hskLevel: 'HSK 3.0 Bậc 3',
     estimatedHours: 135,
     accentColor: 'jade',
     coreCompetencies: [
+      'Trò chuyện tự nhiên về triển lãm, thẩm mỹ, du lịch tự túc, đầu tư cá nhân và công việc tự do',
       'Mặc cả mềm mỏng giữ hòa khí (面子, 就当交个朋友嘛)',
-      'Dùng chuẩn câu so sánh 比 kèm mức độ chênh lệch ở cuối',
-      'Phân biệt kinh nghiệm 过 (từng) và hoàn thành 了',
-      'Điều tiết sắc thái thân mật bằng 吧, 呢, 嘛',
+      'Dùng chuẩn câu so sánh 比, kinh nghiệm 过 (từng) và câu chữ 把',
+      'Điều tiết sắc thái thân mật bằng tiểu từ ngữ khí 吧, 呢, 嘛',
     ],
     canDoMilestones: [
       {
